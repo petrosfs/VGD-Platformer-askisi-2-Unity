@@ -47,6 +47,7 @@ public static class Askisi2Builder
     const float CAMERA_SIZE = 5.5f;              // ορθογραφική κάμερα: μισό ύψος της εικόνας
     static readonly Vector3 CAMERA_POS = new Vector3(0f, 3f, -10f);
     const float VIEW_HALF_WIDTH = 9.8f;          // μισό πλάτος για 16:9 (5.5 * 16 / 9)
+    const float WIDE_HALF_WIDTH = CAMERA_SIZE * 5f;   // φόντο και έδαφος καλύπτουν παράθυρα έως 5:1
 
     // Οι μοντέλα του Quaternius κοιτάζουν προς +Z. Ο παίκτης στρίβει προς τα δεξιά (+X),
     // οι εχθροί προς τα αριστερά (-X), δηλαδή προς τον παίκτη.
@@ -611,8 +612,9 @@ public static class Askisi2Builder
     }
 
     /// <summary>
-    /// Ερώτημα 2: quad με την εικόνα δύο φορές στη σειρά (tiling 2), πίσω από τη δράση.
-    /// Κινείται αργά προς τα αριστερά (MoveLeft) και επιστρέφει όταν διανύσει το μισό του (RepeatBackground).
+    /// Ερώτημα 2: quad με την εικόνα πολλές φορές στη σειρά (tiling στον X), πίσω από τη δράση.
+    /// Κινείται αργά προς τα αριστερά (MoveLeft) και επιστρέφει όταν διανύσει ένα αντίγραφο (RepeatBackground).
+    /// Τα αντίγραφα φτάνουν ώστε να μη φαίνεται κενό ακόμη και σε πολύ φαρδύ παράθυρο.
     /// </summary>
     static void CreateBackground(Theme theme)
     {
@@ -623,9 +625,15 @@ public static class Askisi2Builder
         float height = Mathf.Max(CAMERA_SIZE * 2f + 1f, (2f * VIEW_HALF_WIDTH + 1f) / aspect);
         float copyWidth = height * aspect;
 
+        // Πόσα ολόκληρα αντίγραφα χρειάζονται αριστερά της οθόνης 16:9 και πόσα συνολικά,
+        // ώστε να καλύπτεται όλο το πλάτος και όταν το φόντο έχει μετακινηθεί κατά ένα αντίγραφο.
+        int leftCopies = Mathf.CeilToInt((WIDE_HALF_WIDTH - VIEW_HALF_WIDTH) / copyWidth);
+        float left = -VIEW_HALF_WIDTH - 0.5f - leftCopies * copyWidth;
+        int copies = Mathf.CeilToInt((WIDE_HALF_WIDTH + 0.5f - left) / copyWidth) + 1;
+
         var material = new Material(Shader.Find("Unlit/Texture"));
         material.mainTexture = texture;
-        material.mainTextureScale = new Vector2(2f, 1f);
+        material.mainTextureScale = new Vector2(copies, 1f);
         SaveMaterial(material, MATERIALS + "Background_" + theme.sceneName + ".mat");
 
         GameObject bg = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -636,15 +644,15 @@ public static class Askisi2Builder
         bg.GetComponent<Renderer>().sharedMaterial = material;
         bg.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-        // Το αριστερό άκρο ξεκινά από το αριστερό άκρο της οθόνης.
+        // Το αριστερό άκρο του quad είναι στο left· σε οθόνη 16:9 η εικόνα ξεκινά όπως πριν.
         float bottom = CAMERA_POS.y - CAMERA_SIZE;
-        bg.transform.position = new Vector3(-VIEW_HALF_WIDTH - 0.5f + copyWidth, bottom + height / 2f, 20f);
-        bg.transform.localScale = new Vector3(copyWidth * 2f, height, 1f);
+        bg.transform.position = new Vector3(left + copyWidth * copies / 2f, bottom + height / 2f, 20f);
+        bg.transform.localScale = new Vector3(copyWidth * copies, height, 1f);
 
         var move = bg.AddComponent<MoveLeft>();
         move.speed = 2.5f;                  // πιο αργά από τα εμπόδια: αίσθηση βάθους
         move.destroyOutOfBounds = false;
-        bg.AddComponent<RepeatBackground>();
+        bg.AddComponent<RepeatBackground>().copies = copies;
     }
 
     static void CreateGround(Theme theme)
@@ -653,7 +661,7 @@ public static class Askisi2Builder
         ground.name = "Ground";
         ground.tag = "Ground";
         ground.transform.position = new Vector3(0f, -1.5f, 0f);       // η πάνω πλευρά στο y = 0
-        ground.transform.localScale = new Vector3(40f, 3f, 3f);
+        ground.transform.localScale = new Vector3(WIDE_HALF_WIDTH * 2f + 1f, 3f, 3f);
 
         var material = new Material(Shader.Find("Standard"));
         material.color = theme.ground;
