@@ -1,0 +1,149 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+/// <summary>
+/// Κατάσταση του παιχνιδιού και UI (ερωτήματα 5, 6, 7 και bonus 1, 2).
+/// Κρατά νομίσματα, ζωές και εμπόδια που πέρασε ο παίκτης, και ενημερώνει τα κείμενα TextMeshPro.
+/// - Game Over: όλα σταματούν (τα MoveLeft και το SpawnManager ρωτούν το IsRunning).
+/// - Τερματισμός: Time.timeScale = 0 (το παιχνίδι «παγώνει») και μήνυμα στο Console.
+/// - Επόμενη πίστα με SceneManager.LoadScene (Εργαστήριο 6).
+/// </summary>
+public class GameManager : MonoBehaviour
+{
+    [Header("Πίστα")]
+    public string levelTitle = "Level 1";
+    [Tooltip("Σκηνή που φορτώνεται με Enter μετά τον τερματισμό.")]
+    public string nextSceneName = "Level2";
+    public bool isLastLevel = false;
+
+    [Header("Ζωές (bonus 1)")]
+    public int lives = 3;
+
+    [Header("UI")]
+    public TextMeshProUGUI coinsText;
+    public TextMeshProUGUI livesText;
+    public TextMeshProUGUI progressText;
+    public TextMeshProUGUI messageText;
+    public GameObject endPanel;
+    public TextMeshProUGUI endText;
+
+    [Header("Ήχος")]
+    public AudioSource musicSource;
+    public AudioSource effectsSource;
+    public AudioClip gameOverSound;
+    public AudioClip finishSound;
+
+    [Header("Παίκτης")]
+    public Transform player;
+
+    public bool IsRunning => !gameOver && !finished;
+    public int ObstaclesPassed { get; private set; }
+    public float PlayerX => player != null ? player.position.x : 0f;
+
+    int coins;
+    bool gameOver;
+    bool finished;
+    float messageHideTime;
+
+    void Start()
+    {
+        Time.timeScale = 1f;   // σε περίπτωση που η προηγούμενη σκηνή έμεινε «παγωμένη»
+        endPanel.SetActive(false);
+        messageText.gameObject.SetActive(false);
+        UpdateUI();
+        SetProgress(0f);
+    }
+
+    void Update()
+    {
+        // unscaledTime: δουλεύει και όταν το παιχνίδι είναι παγωμένο (timeScale = 0).
+        if (messageText.gameObject.activeSelf && Time.unscaledTime > messageHideTime)
+            messageText.gameObject.SetActive(false);
+
+        if (IsRunning) return;
+
+        if (Input.GetKeyDown(KeyCode.R))
+            LoadScene(SceneManager.GetActiveScene().name);
+        else if (finished && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)))
+            LoadScene(nextSceneName);
+    }
+
+    public void CollectCoin()
+    {
+        coins++;
+        UpdateUI();
+        ShowMessage("+1 νόμισμα! Σύνολο: " + coins);
+    }
+
+    /// <summary>Αφαιρεί μία ζωή και επιστρέφει πόσες έμειναν.</summary>
+    public int LoseLife()
+    {
+        lives = Mathf.Max(0, lives - 1);
+        UpdateUI();
+        if (lives > 0) ShowMessage("Ουχ! Έμειναν " + lives + (lives == 1 ? " ζωή" : " ζωές"));
+        return lives;
+    }
+
+    public void ObstaclePassed()
+    {
+        ObstaclesPassed++;
+    }
+
+    public void SetProgress(float progress)
+    {
+        progressText.text = levelTitle + "   Διαδρομή: " + Mathf.RoundToInt(progress * 100f) + "%";
+    }
+
+    public void GameOver()
+    {
+        if (!IsRunning) return;
+        gameOver = true;
+
+        Debug.Log("Game Over! Νομίσματα: " + coins);
+        if (musicSource != null) musicSource.Stop();
+        if (effectsSource != null && gameOverSound != null) effectsSource.PlayOneShot(gameOverSound);
+
+        ShowEnd("GAME OVER\n<size=50%>Νομίσματα: " + coins + "\nR: επανεκκίνηση</size>");
+    }
+
+    public void ReachFinish()
+    {
+        if (!IsRunning) return;
+        finished = true;
+
+        // Ερώτημα 7: μήνυμα στην κονσόλα και πάγωμα του παιχνιδιού.
+        Debug.Log("Τερματισμός! Ο παίκτης έφτασε στο τέλος του " + levelTitle + " με " + coins + " νομίσματα.");
+        Time.timeScale = 0f;
+
+        if (effectsSource != null && finishSound != null) effectsSource.PlayOneShot(finishSound);
+
+        string next = isLastLevel ? "Enter: ξανά από την αρχή" : "Enter: επόμενη πίστα";
+        ShowEnd("ΤΕΡΜΑΤΙΣΜΟΣ!\n<size=50%>Νομίσματα: " + coins + "\n" + next + "   R: ξανά αυτή η πίστα</size>");
+    }
+
+    void ShowEnd(string text)
+    {
+        endText.text = text;
+        endPanel.SetActive(true);
+    }
+
+    void ShowMessage(string text)
+    {
+        messageText.text = text;
+        messageText.gameObject.SetActive(true);
+        messageHideTime = Time.unscaledTime + 1.5f;
+    }
+
+    void UpdateUI()
+    {
+        coinsText.text = "Νομίσματα: " + coins;
+        livesText.text = "Ζωές: " + lives;
+    }
+
+    void LoadScene(string sceneName)
+    {
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(sceneName);
+    }
+}
