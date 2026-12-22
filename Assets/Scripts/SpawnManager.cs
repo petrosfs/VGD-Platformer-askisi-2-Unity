@@ -34,6 +34,19 @@ public class SpawnManager : MonoBehaviour
     public float platformBottom = 2f;
     [Range(0f, 1f)] public float enemyOnPlatformChance = 0.6f;
 
+    /// <summary>
+    /// Θέση δημιουργίας: το spawnX, ή πιο δεξιά αν το παράθυρο είναι τόσο φαρδύ που το
+    /// αντικείμενο θα εμφανιζόταν μέσα στην οθόνη. Σε 16:9 ισχύει πάντα το spawnX.
+    /// </summary>
+    float SpawnX
+    {
+        get
+        {
+            Camera cam = Camera.main;
+            return Mathf.Max(spawnX, cam.transform.position.x + cam.orthographicSize * cam.aspect + 1.5f);
+        }
+    }
+
     GameManager gameManager;
     float elapsed;
     bool finishSpawned;
@@ -83,20 +96,21 @@ public class SpawnManager : MonoBehaviour
     void SpawnObstacle()
     {
         GameObject prefab = obstaclePrefabs[Random.Range(0, obstaclePrefabs.Length)];
-        Spawn(prefab, new Vector3(spawnX, 0f, 0f));
+        Spawn(prefab, new Vector3(SpawnX, 0f, 0f));
     }
 
     void SpawnGroundEnemy()
     {
         GameObject prefab = enemyPrefabs[Random.Range(0, enemyPrefabs.Length)];
-        Spawn(prefab, new Vector3(spawnX, 0f, 0f));
+        Spawn(prefab, new Vector3(SpawnX, 0f, 0f));
     }
 
     void SpawnGroundCoins()
     {
         int count = Random.Range(3, 6);
+        float startX = SpawnX;
         for (int i = 0; i < count; i++)
-            Spawn(coinPrefab, new Vector3(spawnX + i * 1.1f, 0.7f, 0f));
+            Spawn(coinPrefab, new Vector3(startX + i * 1.1f, 0.7f, 0f));
     }
 
     void SpawnPlatform()
@@ -107,7 +121,7 @@ public class SpawnManager : MonoBehaviour
         BoxCollider box = prefab.GetComponent<BoxCollider>();
         float width = box.size.x;
         float top = platformBottom + box.size.y;
-        float centerX = spawnX + width / 2f;
+        float centerX = SpawnX + width / 2f;
 
         Spawn(prefab, new Vector3(centerX, platformBottom, 0f));
 
@@ -131,7 +145,7 @@ public class SpawnManager : MonoBehaviour
     void SpawnFinish()
     {
         if (!gameManager.IsRunning) return;
-        Spawn(finishPrefab, new Vector3(spawnX, 0f, 0f));
+        Spawn(finishPrefab, new Vector3(SpawnX, 0f, 0f));
     }
 
     /// <summary>Instantiate και ρύθμιση της ταχύτητας του MoveLeft του νέου αντικειμένου.</summary>

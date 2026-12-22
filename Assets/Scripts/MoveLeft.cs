@@ -16,7 +16,7 @@ public class MoveLeft : MonoBehaviour
     [Tooltip("Μετράει ως εμπόδιο που πέρασε ο παίκτης (για την αύξηση της δυσκολίας).")]
     public bool countAsObstacle = false;
 
-    const float LEFT_BOUND = -16f;   // λίγο έξω από το αριστερό άκρο της κάμερας
+    const float LEFT_BOUND = -16f;   // λίγο έξω από το αριστερό άκρο της κάμερας (16:9)
 
     GameManager gameManager;
     bool counted;
@@ -41,7 +41,15 @@ public class MoveLeft : MonoBehaviour
             gameManager.ObstaclePassed();
         }
 
-        if (destroyOutOfBounds && transform.position.x < LEFT_BOUND)
+        if (destroyOutOfBounds && transform.position.x < LeftBound())
             Destroy(gameObject);
+    }
+
+    /// <summary>Σε πολύ φαρδύ παράθυρο το όριο πάει πιο αριστερά, ώστε να μη χάνεται κάτι ορατό.</summary>
+    float LeftBound()
+    {
+        Camera cam = Camera.main;
+        // Περιθώριο 3: η μισή από τη φαρδύτερη πλατφόρμα και λίγο ακόμη.
+        return Mathf.Min(LEFT_BOUND, cam.transform.position.x - cam.orthographicSize * cam.aspect - 3f);
     }
 }
