@@ -76,7 +76,7 @@ public class SpawnManager : MonoBehaviour
     /// Ταχύτητα με κανόνα, όπως στο Εργαστήριο 6: ανά obstaclesPerLevelUp εμπόδια που περνά
     /// ο παίκτης, το επίπεδο δυσκολίας ανεβαίνει κατά 1 (ακέραια διαίρεση).
     /// </summary>
-    float CurrentSpeed()
+    public float CurrentSpeed()
     {
         int difficultyLevel = gameManager.ObstaclesPassed / obstaclesPerLevelUp;
         return Mathf.Min(baseSpeed + difficultyLevel * speedStep, maxSpeed);

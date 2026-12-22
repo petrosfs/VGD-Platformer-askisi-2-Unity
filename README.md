@@ -19,9 +19,9 @@
 | Enter | Επόμενη πίστα (μετά τον τερματισμό) |
 
 ## Δομή
-- `Assets/Scripts` — λογική παιχνιδιού: `PlayerController`, `GameManager`, `SpawnManager`, `MoveLeft`, `RepeatBackground`, `Enemy`, `Coin`.
-- `Assets/Editor/Askisi2Builder.cs` — φτιάχνει prefabs, Animator Controllers και σκηνές.
-- `Assets/Game` — prefabs, υλικά και Animator Controllers που παράγει το builder.
+- `Assets/Scripts` — λογική παιχνιδιού: `PlayerController`, `GameManager`, `SpawnManager`, `MoveLeft`, `RepeatBackground`, `Enemy`, `Coin`, `BlobShadow`, `GroundScroll`.
+- `Assets/Editor/Askisi2Builder.cs` — φτιάχνει prefabs, Animator Controllers και σκηνές· το `Askisi2Art.cs` τις εικόνες.
+- `Assets/Game` — prefabs, υλικά, εικόνες και Animator Controllers που παράγει το builder.
 - `Assets/ThirdParty` — μοντέλα, εικόνες και ήχοι CC0 (βλ. `CREDITS.md`).
 
 ## Παράδοση

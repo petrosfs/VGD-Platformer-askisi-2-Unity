@@ -21,7 +21,7 @@ public static class Askisi2Builder
 {
     // Διαδρομές
     const string QT = "Assets/ThirdParty/Quaternius/";
-    const string BG = "Assets/ThirdParty/Backgrounds/";
+    const string TEX = Askisi2Art.FOLDER;
     const string SFX = "Assets/ThirdParty/Audio/SFX/";
     const string MUSIC = "Assets/ThirdParty/Audio/Music/";
     const string OUT = "Assets/Game/";
@@ -51,10 +51,6 @@ public static class Askisi2Builder
 
     // Οι μοντέλα του Quaternius κοιτάζουν προς +Z. Ο παίκτης στρίβει προς τα δεξιά (+X),
     // οι εχθροί προς τα αριστερά (-X), δηλαδή προς τον παίκτη.
-    // Για να ξεχωρίζουν τα εμπόδια από το φόντο
-    const float OUTLINE_WIDTH = 0.07f;                          // πάχος περιγράμματος σε μονάδες
-    static readonly Color OUTLINE_COLOR = new Color(1f, 0.82f, 0.12f);
-
     const float PLAYER_YAW = 90f;
     const float ENEMY_YAW = -90f;
 
@@ -67,6 +63,22 @@ public static class Askisi2Builder
         public float hover;       // ύψος πάνω από την επιφάνεια (για όσους πετούν)
     }
 
+    // Ένα επίπεδο του φόντου. Με speed = 0 μένει ακίνητο· τα υπόλοιπα κυλούν με διαφορετική
+    // ταχύτητα (parallax): όσο πιο μακριά, τόσο πιο αργά.
+    class Layer
+    {
+        public string image;
+        public float bottom, height, speed;
+
+        public Layer(string image, float bottom, float height, float speed)
+        {
+            this.image = image;
+            this.bottom = bottom;
+            this.height = height;
+            this.speed = speed;
+        }
+    }
+
     // Το «θέμα» κάθε πίστας: ό,τι αλλάζει από πίστα σε πίστα (bonus 2).
     class Theme
     {
@@ -74,12 +86,16 @@ public static class Askisi2Builder
         public string title;
         public string nextScene;
         public bool isLast;
-        public string background;
         public Color sky;
-        public Color haze;        // ημιδιαφανές πέπλο μπροστά από το φόντο (alpha = ένταση)
-        public Color ground;
-        public Color sun;
-        public Color ambient;
+        public Layer[] layers;          // από το πιο μακρινό στο πιο κοντινό
+        public string skyBody;          // ήλιος ή φεγγάρι
+        public string ground;
+        public Color sun, fill, rim;
+        public float rimIntensity;
+        public Color ambientSky, ambientSide, ambientBelow;
+        public Color dust;
+        public Color hud;               // φόντο των πλαισίων του UI
+        public Dictionary<string, string> palette;   // "Μοντέλο/υλικό" → χρώμα
         public string platformBlock;
         public string[] obstacles;
         public EnemyType[] enemies;
@@ -88,15 +104,45 @@ public static class Askisi2Builder
         public float duration;
     }
 
+    // Χρώματα για ό,τι είναι ίδιο και στις δύο πίστες.
+    static readonly Dictionary<string, string> COMMON_PALETTE = new Dictionary<string, string>
+    {
+        { "Coin/Gold", "FFC928" }, { "Coin/Gold_Dark", "E89A00" },
+        { "Goal_Flag/Flag", "E53935" }, { "Goal_Flag/Metal", "D5DAE6" },
+    };
+
     static readonly Theme[] THEMES =
     {
         new Theme
         {
             sceneName = "Level1", title = "Level 1: Λόφοι", nextScene = "Level2", isLast = false,
-            background = BG + "Level1_Hills/scenery_complete.png",
-            haze = new Color(0.93f, 0.85f, 0.78f, 0.4f),
-            sky = new Color(0.93f, 0.85f, 0.78f), ground = new Color(0.17f, 0.12f, 0.11f),
-            sun = new Color(1f, 0.92f, 0.8f), ambient = new Color(0.55f, 0.52f, 0.5f),
+            sky = new Color(0.29f, 0.62f, 0.91f),
+            layers = new[]
+            {
+                new Layer("L1_Sky", -2.6f, 11.2f, 0f),
+                new Layer("L1_Clouds", 3.0f, 6f, 0.3f),
+                new Layer("L1_Far", -3.4f, 12f, 0.8f),
+                new Layer("L1_Mid", -3.3f, 12f, 1.5f),
+                new Layer("L1_Near", -2.57f, 10f, 2.6f),
+            },
+            skyBody = "Sun", ground = "L1_Ground",
+            sun = new Color(1f, 0.95f, 0.85f), fill = new Color(0.6f, 0.75f, 1f),
+            rim = new Color(1f, 0.98f, 0.9f), rimIntensity = 0.5f,
+            ambientSky = new Color(0.62f, 0.68f, 0.75f), ambientSide = new Color(0.55f, 0.55f, 0.55f),
+            ambientBelow = new Color(0.38f, 0.3f, 0.24f),
+            dust = new Color(0.75f, 0.55f, 0.35f, 0.8f),
+            hud = new Color(0.06f, 0.08f, 0.2f, 0.68f),
+            // Ζεστά χρώματα στα εμπόδια και μοβ/κόκκινοι εχθροί, σε αντίθεση με το πράσινο και το γαλάζιο.
+            palette = new Dictionary<string, string>
+            {
+                { "Rock_1/Rock_Grey", "F08030" }, { "Rock_2/Rock_Grey", "DC4A32" },
+                { "Bush/Green", "E23D6D" }, { "Spikes/Metal", "F4472C" },
+                { "Cube_Grass_Single/Green_Light", "6FCB3A" }, { "Cube_Grass_Single/Dirt_3", "D08A52" },
+                { "Cube_Grass_Single/Dirt_1", "A9673A" }, { "Cube_Grass_Single/Dirt_2", "7C4A2A" },
+                { "Enemy/Main", "9B4FD6" }, { "Enemy/Main_Dark", "5E2A8E" },
+                { "Enemy/Horns", "FFD36B" }, { "Enemy/Teeth", "FFFFFF" },
+                { "Crab/Main", "E8413C" }, { "Crab/Main_Dark", "A82622" },
+            },
             platformBlock = QT + "Cubes/Cube_Grass_Single.fbx",
             obstacles = new[] { QT + "Nature/Rock_1.fbx", QT + "Nature/Rock_2.fbx", QT + "Nature/Bush.fbx", QT + "Level and Mechanics/Spikes.fbx" },
             enemies = new[]
@@ -110,10 +156,35 @@ public static class Askisi2Builder
         new Theme
         {
             sceneName = "Level2", title = "Level 2: Πόλη", nextScene = "Level1", isLast = true,
-            background = BG + "Level2_City/Background city Seamless.png",
-            haze = new Color(0.72f, 0.78f, 0.9f, 0.35f),
-            sky = new Color(0.25f, 0.27f, 0.32f), ground = new Color(0.22f, 0.22f, 0.24f),
-            sun = new Color(0.8f, 0.85f, 1f), ambient = new Color(0.45f, 0.47f, 0.55f),
+            sky = new Color(0.03f, 0.05f, 0.17f),
+            layers = new[]
+            {
+                new Layer("L2_Sky", -2.6f, 11.2f, 0f),
+                new Layer("L2_Stars", 2.6f, 6f, 0.15f),
+                new Layer("L2_FarCity", -0.5f, 8f, 0.7f),
+                new Layer("L2_MidCity", -0.8f, 8f, 1.5f),
+                new Layer("L2_Lamps", -0.1f, 5f, 3f),
+            },
+            skyBody = "Moon", ground = "L2_Ground",
+            sun = new Color(0.95f, 0.94f, 1f), fill = new Color(0.5f, 0.6f, 1f),
+            rim = new Color(0.55f, 0.8f, 1f), rimIntensity = 0.9f,
+            ambientSky = new Color(0.55f, 0.6f, 0.8f), ambientSide = new Color(0.55f, 0.53f, 0.62f),
+            ambientBelow = new Color(0.32f, 0.27f, 0.38f),
+            dust = new Color(0.6f, 0.65f, 0.8f, 0.7f),
+            hud = new Color(0.33f, 0.4f, 0.72f, 0.62f),
+            // Φωτεινά, ζεστά χρώματα πάνω στο σκούρο μπλε.
+            palette = new Dictionary<string, string>
+            {
+                { "Cube_Crate/Wood", "D9761F" }, { "Cube_Crate/Wood_Light", "FFB54A" },
+                { "Hazard_Cylinder/Black", "E4432F" }, { "Hazard_Cylinder/Metal", "FFD23F" },
+                { "Hazard_Cylinder/DarkMetal", "FF8A1F" },
+                { "Bomb/Black", "E8324F" }, { "Bomb/DarkMetal", "FFC233" },
+                { "Cube_Spikes/Metal", "FFE9A8" }, { "Cube_Spikes/Red", "FF5A36" }, { "Cube_Spikes/Red_Dark", "C2301E" },
+                { "Cube_Bricks/Red", "93A8DE" }, { "Cube_Bricks/Red_Dark", "55679E" },
+                { "Skull/Main", "E4D8B8" }, { "Skull/Main_Light", "FFF4D8" },
+                { "Bee/Main", "FFC423" }, { "Bee/Wings", "9BE8F0" },
+                { "Character/Main", "1FA8FF" },
+            },
             platformBlock = QT + "Cubes/Cube_Bricks.fbx",
             obstacles = new[] { QT + "Cubes/Cube_Crate.fbx", QT + "Level and Mechanics/Hazard_Cylinder.fbx", QT + "Level and Mechanics/Bomb.fbx", QT + "Cubes/Cube_Spikes.fbx" },
             enemies = new[]
@@ -153,6 +224,12 @@ public static class Askisi2Builder
 
         ConfigureImports();
         ConfigureFont();
+        ConfigureQuality();
+        Askisi2Art.CreateCommon();
+        Askisi2Art.CreateDay();
+        Askisi2Art.CreateNight();
+        AssetDatabase.Refresh();
+        Directory.CreateDirectory(MATERIALS + "Models/");
         AssetDatabase.Refresh();
 
         AnimatorController playerController = CreatePlayerController();
@@ -188,19 +265,18 @@ public static class Askisi2Builder
         foreach (Theme theme in THEMES)
             foreach (EnemyType enemy in theme.enemies)
                 ConfigureAnimatedModel(enemy.model);
+    }
 
-        // Τα backgrounds επαναλαμβάνονται οριζόντια (Wrap Mode = Repeat) σε πλήρη ανάλυση.
-        foreach (Theme theme in THEMES)
+    // Anti-aliasing 4x σε όλα τα επίπεδα ποιότητας, για λείες άκρες στα μοντέλα.
+    static void ConfigureQuality()
+    {
+        int current = QualitySettings.GetQualityLevel();
+        for (int i = 0; i < QualitySettings.names.Length; i++)
         {
-            var importer = AssetImporter.GetAtPath(theme.background) as TextureImporter;
-            if (importer == null) { Debug.LogError("Δεν βρέθηκε το background " + theme.background); continue; }
-            importer.textureType = TextureImporterType.Default;
-            importer.wrapMode = TextureWrapMode.Repeat;
-            importer.npotScale = TextureImporterNPOTScale.None;
-            importer.mipmapEnabled = false;
-            importer.maxTextureSize = 4096;
-            importer.SaveAndReimport();
+            QualitySettings.SetQualityLevel(i, false);
+            QualitySettings.antiAliasing = 4;
         }
+        QualitySettings.SetQualityLevel(current, false);
     }
 
     // Τα ελληνικά γράμματα έρχονται από την εφεδρική (dynamic) γραμματοσειρά του TextMeshPro.
@@ -368,6 +444,8 @@ public static class Askisi2Builder
         root.tag = "Coin";
         GameObject model = AddModel(root, COIN, COIN_HEIGHT, 10f, 0f);
         model.transform.localPosition += Vector3.down * COIN_HEIGHT / 2f;   // κέντρο στο σημείο του root
+        Paint(model, "Common", COIN, COMMON_PALETTE);
+        AddShadow(root, 0.65f);
 
         var trigger = root.AddComponent<SphereCollider>();
         trigger.isTrigger = true;
@@ -382,7 +460,8 @@ public static class Askisi2Builder
     {
         var root = new GameObject("Finish");
         root.tag = "Finish";
-        AddModel(root, FLAG, 3f, 10f, 0f);
+        Paint(AddModel(root, FLAG, 3f, 10f, 0f), "Common", FLAG, COMMON_PALETTE);
+        AddShadow(root, 1.2f);
 
         // Ψηλός trigger: ο παίκτης τον ακουμπά είτε τρέχει είτε πηδά.
         var trigger = root.AddComponent<BoxCollider>();
@@ -395,12 +474,14 @@ public static class Askisi2Builder
         return SavePrefab(root, "Finish");
     }
 
-    static GameObject CreateObstaclePrefab(string modelPath, string prefix)
+    static GameObject CreateObstaclePrefab(string modelPath, Theme theme)
     {
+        string prefix = theme.sceneName;
         string name = prefix + "_Obstacle_" + Path.GetFileNameWithoutExtension(modelPath);
         var root = new GameObject(name);
         root.tag = "Obstacle";
         GameObject model = AddModel(root, modelPath, OBSTACLE_HEIGHT, OBSTACLE_MAX_WIDTH, 0f);
+        Paint(model, prefix, modelPath, theme.palette);
 
         // Λίγο μικρότερος collider από το μοντέλο, ώστε οι οριακές επαφές να μη «σκοτώνουν».
         Bounds b = LocalBounds(root, model);
@@ -408,47 +489,16 @@ public static class Askisi2Builder
         box.center = b.center;
         box.size = Vector3.Scale(b.size, new Vector3(0.85f, 0.9f, 1f));
 
-        AddOutline(root, model, b.size.z);
+        AddShadow(root, Mathf.Max(0.9f, b.size.x * 1.35f));
 
         AddKinematicBody(root);
         root.AddComponent<MoveLeft>().countAsObstacle = true;
         return SavePrefab(root, name);
     }
 
-    /// <summary>
-    /// Έντονο περίγραμμα γύρω από το εμπόδιο: 8 αντίγραφα του μοντέλου σε ένα χρώμα χωρίς φωτισμό,
-    /// λίγο μετατοπισμένα προς κάθε κατεύθυνση και πίσω από το κανονικό μοντέλο. Η κάμερα είναι
-    /// ορθογραφική, οπότε από τα αντίγραφα φαίνεται μόνο ό,τι προεξέχει γύρω γύρω.
-    /// Έχουν μόνο renderer (όχι collider), άρα δεν αλλάζουν τις συγκρούσεις.
-    /// </summary>
-    static void AddOutline(GameObject root, GameObject model, float depth)
+    static GameObject CreatePlatformPrefab(Theme theme, int blocks)
     {
-        var material = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Obstacle_Outline.mat");
-
-        foreach (MeshFilter filter in model.GetComponentsInChildren<MeshFilter>())
-        {
-            Transform source = filter.transform;
-            for (int i = 0; i < 8; i++)
-            {
-                float angle = i * Mathf.PI / 4f;
-                var copy = new GameObject("Outline");
-                copy.transform.SetPositionAndRotation(
-                    source.position + new Vector3(Mathf.Cos(angle) * OUTLINE_WIDTH, Mathf.Sin(angle) * OUTLINE_WIDTH, depth + 0.1f),
-                    source.rotation);
-                copy.transform.localScale = source.lossyScale;
-                copy.transform.SetParent(root.transform, true);
-
-                copy.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
-                var renderer = copy.AddComponent<MeshRenderer>();
-                renderer.sharedMaterials = Enumerable.Repeat(material, filter.sharedMesh.subMeshCount).ToArray();
-                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                renderer.receiveShadows = false;
-            }
-        }
-    }
-
-    static GameObject CreatePlatformPrefab(string blockPath, int blocks, string prefix)
-    {
+        string prefix = theme.sceneName;
         string name = prefix + "_Platform_" + blocks;
         var root = new GameObject(name);
         root.tag = "Ground";
@@ -456,7 +506,8 @@ public static class Askisi2Builder
         // Κύβοι 1x1x1 δίπλα-δίπλα. Το root είναι στο κέντρο της κάτω πλευράς.
         for (int i = 0; i < blocks; i++)
         {
-            GameObject block = AddModel(root, blockPath, 1f, 1f, 0f);
+            GameObject block = AddModel(root, theme.platformBlock, 1f, 1f, 0f);
+            Paint(block, prefix, theme.platformBlock, theme.palette);
             block.transform.localPosition += new Vector3(i - (blocks - 1) / 2f, 0f, 0f);
         }
 
@@ -464,18 +515,22 @@ public static class Askisi2Builder
         box.center = new Vector3(0f, 0.5f, 0f);
         box.size = new Vector3(blocks, 1f, 1f);
 
+        AddShadow(root, blocks + 0.4f, true);   // αχνή σκιά στο έδαφος κάτω από την πλατφόρμα
+
         AddKinematicBody(root);
         root.AddComponent<MoveLeft>();
         return SavePrefab(root, name);
     }
 
-    static GameObject CreateEnemyPrefab(EnemyType type, string prefix)
+    static GameObject CreateEnemyPrefab(EnemyType type, Theme theme)
     {
+        string prefix = theme.sceneName;
         string name = prefix + "_Enemy_" + Path.GetFileNameWithoutExtension(type.model);
         var root = new GameObject(name);
         root.tag = "Enemy";
         GameObject model = AddModel(root, type.model, ENEMY_HEIGHT, ENEMY_HEIGHT * 1.3f, ENEMY_YAW);
         model.transform.localPosition += Vector3.up * type.hover;
+        Paint(model, prefix, type.model, theme.palette);
 
         Animator animator = model.GetComponent<Animator>();
         if (animator == null) animator = model.AddComponent<Animator>();
@@ -487,6 +542,8 @@ public static class Askisi2Builder
         trigger.isTrigger = true;
         trigger.center = b.center;
         trigger.size = b.size * 0.8f;
+
+        AddShadow(root, Mathf.Clamp(b.size.x * 1.1f, 0.8f, 1.5f));
 
         root.AddComponent<MoveLeft>().countAsObstacle = true;
         root.AddComponent<Enemy>();
@@ -558,37 +615,100 @@ public static class Askisi2Builder
     }
 
     // ---------------------------------------------------------------------------------------
+    // Χρώματα και σκιές
+
+    /// <summary>
+    /// Βάζει δικά μας υλικά στο μοντέλο. Όσα χρώματα υπάρχουν στην παλέτα αλλάζουν· τα υπόλοιπα
+    /// μετατρέπονται από linear σε gamma, γιατί αλλιώς τα FBX εμφανίζονται πολύ σκούρα.
+    /// </summary>
+    static void Paint(GameObject model, string group, string modelPath, Dictionary<string, string> palette)
+    {
+        string modelName = Path.GetFileNameWithoutExtension(modelPath);
+        foreach (Renderer renderer in model.GetComponentsInChildren<Renderer>())
+        {
+            Material[] materials = renderer.sharedMaterials;
+            for (int i = 0; i < materials.Length; i++)
+            {
+                Material original = materials[i];
+                Color color = palette.TryGetValue(modelName + "/" + original.name, out string hex)
+                    ? Askisi2Art.Hex(hex)
+                    : original.color.gamma;
+
+                var material = new Material(Shader.Find("Standard")) { color = color };
+                material.SetFloat("_Glossiness", 0.15f);
+                material.EnableKeyword("_EMISSION");             // λίγο δικό του φως, για πιο ζωηρό χρώμα
+                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                material.SetColor("_EmissionColor", color * 0.14f);
+                materials[i] = SaveMaterial(material, MATERIALS + "Models/" + group + "_" + modelName + "_" + original.name + ".mat");
+            }
+            renderer.sharedMaterials = materials;
+        }
+    }
+
+    static void AddShadow(GameObject root, float width, bool faint = false)
+    {
+        string path = MATERIALS + (faint ? "Shadow_Faint.mat" : "Shadow.mat");
+        var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (material == null)
+        {
+            material = new Material(Shader.Find("Sprites/Default"));
+            material.mainTexture = Load<Texture2D>(TEX + "Shadow.png");
+            material.color = new Color(1f, 1f, 1f, faint ? 0.3f : 0.55f);
+            material.renderQueue = 3001;                          // πάνω από την εικόνα του εδάφους
+            material = SaveMaterial(material, path);
+        }
+
+        GameObject quad = Quad("Shadow", material);
+        quad.transform.SetParent(root.transform, false);
+        quad.transform.position = root.transform.position + new Vector3(0f, 0f, 0.9f);
+        quad.transform.localScale = new Vector3(width, 0.3f, 1f);
+
+        var blob = root.AddComponent<BlobShadow>();
+        blob.shadow = quad.transform;
+        blob.width = width;
+    }
+
+    /// <summary>Quad χωρίς collider, για εικόνες.</summary>
+    static GameObject Quad(string name, Material material)
+    {
+        GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        quad.name = name;
+        Object.DestroyImmediate(quad.GetComponent<MeshCollider>());
+        var renderer = quad.GetComponent<Renderer>();
+        renderer.sharedMaterial = material;
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+        return quad;
+    }
+
+    static Material ImageMaterial(string image, int queue, string path)
+    {
+        var material = new Material(Shader.Find(queue < 2500 ? "Unlit/Texture" : "Unlit/Transparent"));
+        material.mainTexture = Load<Texture2D>(TEX + image + ".png");
+        material.renderQueue = queue;
+        return SaveMaterial(material, path);
+    }
+
+    // ---------------------------------------------------------------------------------------
     // Σκηνή
 
     static string BuildLevel(Theme theme, AnimatorController playerController, GameObject coin, GameObject finish)
     {
         string prefix = theme.sceneName;
 
-        // Κοινό υλικό για το περίγραμμα των εμποδίων και στις δύο πίστες: δημιουργείται μία φορά,
-        // γιατί αν αντικαθιστόταν, τα prefabs της προηγούμενης πίστας θα έμεναν χωρίς υλικό.
-        var outline = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Obstacle_Outline.mat");
-        if (outline == null)
-            SaveMaterial(new Material(Shader.Find("Unlit/Color")) { color = OUTLINE_COLOR }, MATERIALS + "Obstacle_Outline.mat");
-        else
-        {
-            outline.color = OUTLINE_COLOR;
-            EditorUtility.SetDirty(outline);
-        }
-
         // Prefabs που αλλάζουν ανά πίστα (bonus 2: διαφορετικό εικαστικό)
-        GameObject[] obstacles = theme.obstacles.Select(o => CreateObstaclePrefab(o, prefix)).ToArray();
-        GameObject[] platforms = { CreatePlatformPrefab(theme.platformBlock, 3, prefix),
-                                   CreatePlatformPrefab(theme.platformBlock, 4, prefix),
-                                   CreatePlatformPrefab(theme.platformBlock, 5, prefix) };
-        GameObject[] enemies = theme.enemies.Select(e => CreateEnemyPrefab(e, prefix)).ToArray();
+        GameObject[] obstacles = theme.obstacles.Select(o => CreateObstaclePrefab(o, theme)).ToArray();
+        GameObject[] platforms = { CreatePlatformPrefab(theme, 3), CreatePlatformPrefab(theme, 4),
+                                   CreatePlatformPrefab(theme, 5) };
+        GameObject[] enemies = theme.enemies.Select(e => CreateEnemyPrefab(e, theme)).ToArray();
 
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
         CreateLighting(theme);
         CreateCamera(theme, out AudioSource music);
         CreateBackground(theme);
-        CreateGround(theme);
-        GameObject player = CreatePlayer(playerController);
+        GroundScroll ground = CreateGround(theme);
+        GameObject player = CreatePlayer(playerController, theme);
 
         // GameManager και UI
         var managerGo = new GameObject("GameManager");
@@ -602,7 +722,7 @@ public static class Askisi2Builder
         manager.effectsSource.playOnAwake = false;
         manager.gameOverSound = Load<AudioClip>(SFX + "Lose.wav");
         manager.finishSound = Load<AudioClip>(SFX + "Powerup.wav");
-        CreateUI(manager);
+        CreateUI(manager, theme.hud);
 
         // SpawnManager
         var spawner = new GameObject("SpawnManager").AddComponent<SpawnManager>();
@@ -614,6 +734,7 @@ public static class Askisi2Builder
         spawner.baseSpeed = theme.baseSpeed;
         spawner.levelDuration = theme.duration;
         spawner.spawnX = VIEW_HALF_WIDTH + 4f;
+        ground.spawner = spawner;
 
         string path = SCENES + theme.sceneName + ".unity";
         EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), path);
@@ -623,15 +744,26 @@ public static class Askisi2Builder
     static void CreateLighting(Theme theme)
     {
         RenderSettings.skybox = null;
-        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight = theme.ambient;
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = theme.ambientSky;
+        RenderSettings.ambientEquatorColor = theme.ambientSide;
+        RenderSettings.ambientGroundColor = theme.ambientBelow;
 
-        var light = new GameObject("Directional Light").AddComponent<Light>();
+        // Τρία φώτα: κύριο από πάνω-αριστερά, αδύναμο γέμισμα από το πλάι και φως από πίσω,
+        // που φωτίζει τις άκρες ώστε τα μοντέλα να ξεκολλούν από το φόντο.
+        AddLight("Directional Light", theme.sun, 0.75f, new Vector3(40f, 30f, 0f));
+        AddLight("Fill Light", theme.fill, 0.25f, new Vector3(10f, -65f, 0f));
+        AddLight("Rim Light", theme.rim, theme.rimIntensity, new Vector3(30f, 195f, 0f));
+    }
+
+    static void AddLight(string name, Color color, float intensity, Vector3 angles)
+    {
+        var light = new GameObject(name).AddComponent<Light>();
         light.type = LightType.Directional;
-        light.color = theme.sun;
-        light.intensity = 1.1f;
-        light.shadows = LightShadows.Soft;
-        light.transform.rotation = Quaternion.Euler(45f, -30f, 0f);
+        light.color = color;
+        light.intensity = intensity;
+        light.shadows = LightShadows.None;   // τις σκιές τις δίνει το BlobShadow
+        light.transform.rotation = Quaternion.Euler(angles);
     }
 
     /// <summary>
@@ -664,91 +796,97 @@ public static class Askisi2Builder
     }
 
     /// <summary>
-    /// Ερώτημα 2: quad με την εικόνα πολλές φορές στη σειρά (tiling στον X), πίσω από τη δράση.
-    /// Κινείται αργά προς τα αριστερά (MoveLeft) και επιστρέφει όταν διανύσει ένα αντίγραφο (RepeatBackground).
-    /// Τα αντίγραφα φτάνουν ώστε να μη φαίνεται κενό ακόμη και σε πολύ φαρδύ παράθυρο.
+    /// Ερώτημα 2: κάθε επίπεδο είναι quad με την εικόνα πολλές φορές στη σειρά (tiling στον X), πίσω
+    /// από τη δράση. Κινείται αργά προς τα αριστερά (MoveLeft) και επιστρέφει όταν διανύσει ένα
+    /// αντίγραφο (RepeatBackground). Τα αντίγραφα φτάνουν ώστε να μη φαίνεται κενό ακόμη και σε
+    /// πολύ φαρδύ παράθυρο.
     /// </summary>
     static void CreateBackground(Theme theme)
     {
-        var texture = Load<Texture2D>(theme.background);
-        float aspect = texture != null ? (float)texture.width / texture.height : 16f / 9f;
+        string folder = MATERIALS + "Background_" + theme.sceneName + "_";
 
-        // Το ένα αντίγραφο πρέπει να είναι τουλάχιστον όσο φαρδύ είναι η οθόνη (+ λίγο περιθώριο).
-        float height = Mathf.Max(CAMERA_SIZE * 2f + 1f, (2f * VIEW_HALF_WIDTH + 1f) / aspect);
-        float copyWidth = height * aspect;
+        for (int i = 0; i < theme.layers.Length; i++)
+        {
+            Layer layer = theme.layers[i];
+            // Το πρώτο (ουρανός) είναι αδιαφανές· τα υπόλοιπα διάφανα, με σειρά από πίσω προς τα εμπρός.
+            Material material = ImageMaterial(layer.image, i == 0 ? 2000 : 2980 + i * 3, folder + i + ".mat");
+            float z = 24f - i * 2f;
 
-        // Πόσα ολόκληρα αντίγραφα χρειάζονται αριστερά της οθόνης 16:9 και πόσα συνολικά,
-        // ώστε να καλύπτεται όλο το πλάτος και όταν το φόντο έχει μετακινηθεί κατά ένα αντίγραφο.
-        int leftCopies = Mathf.CeilToInt((WIDE_HALF_WIDTH - VIEW_HALF_WIDTH) / copyWidth);
-        float left = -VIEW_HALF_WIDTH - 0.5f - leftCopies * copyWidth;
-        int copies = Mathf.CeilToInt((WIDE_HALF_WIDTH + 0.5f - left) / copyWidth) + 1;
+            if (layer.speed <= 0f)
+            {
+                GameObject still = Quad("Sky", material);
+                still.transform.position = new Vector3(0f, layer.bottom + layer.height / 2f, z);
+                still.transform.localScale = new Vector3(WIDE_HALF_WIDTH * 2f + 2f, layer.height, 1f);
+                continue;
+            }
 
-        var material = new Material(Shader.Find("Unlit/Texture"));
-        material.mainTexture = texture;
-        material.mainTextureScale = new Vector2(copies, 1f);
-        SaveMaterial(material, MATERIALS + "Background_" + theme.sceneName + ".mat");
+            Texture texture = material.mainTexture;
+            float copyWidth = layer.height * texture.width / texture.height;
 
-        GameObject bg = GameObject.CreatePrimitive(PrimitiveType.Quad);
-        bg.name = "Background";
-        Object.DestroyImmediate(bg.GetComponent<MeshCollider>());
-        var box = bg.AddComponent<BoxCollider>();
-        box.isTrigger = true;
-        bg.GetComponent<Renderer>().sharedMaterial = material;
-        bg.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // Πόσα ολόκληρα αντίγραφα χρειάζονται αριστερά της οθόνης 16:9 και πόσα συνολικά,
+            // ώστε να καλύπτεται όλο το πλάτος και όταν το φόντο έχει μετακινηθεί κατά ένα αντίγραφο.
+            int leftCopies = Mathf.CeilToInt((WIDE_HALF_WIDTH - VIEW_HALF_WIDTH) / copyWidth);
+            float left = -VIEW_HALF_WIDTH - 0.5f - leftCopies * copyWidth;
+            int copies = Mathf.CeilToInt((WIDE_HALF_WIDTH + 0.5f - left) / copyWidth) + 1;
 
-        // Το αριστερό άκρο του quad είναι στο left· σε οθόνη 16:9 η εικόνα ξεκινά όπως πριν.
-        float bottom = CAMERA_POS.y - CAMERA_SIZE;
-        bg.transform.position = new Vector3(left + copyWidth * copies / 2f, bottom + height / 2f, 20f);
-        bg.transform.localScale = new Vector3(copyWidth * copies, height, 1f);
+            material.mainTextureScale = new Vector2(copies, 1f);
+            EditorUtility.SetDirty(material);
 
-        var move = bg.AddComponent<MoveLeft>();
-        move.speed = 2.5f;                  // πιο αργά από τα εμπόδια: αίσθηση βάθους
-        move.destroyOutOfBounds = false;
-        bg.AddComponent<RepeatBackground>().copies = copies;
+            GameObject bg = Quad("Background_" + layer.image, material);
+            bg.AddComponent<BoxCollider>().isTrigger = true;
 
-        CreateHaze(theme, height, bottom);
+            // Το αριστερό άκρο του quad είναι στο left.
+            bg.transform.position = new Vector3(left + copyWidth * copies / 2f, layer.bottom + layer.height / 2f, z);
+            bg.transform.localScale = new Vector3(copyWidth * copies, layer.height, 1f);
+
+            var move = bg.AddComponent<MoveLeft>();
+            move.speed = layer.speed;
+            move.destroyOutOfBounds = false;
+            bg.AddComponent<RepeatBackground>().copies = copies;
+        }
+
+        // Ήλιος ή φεγγάρι, ακίνητο, λίγο μπροστά από τον ουρανό.
+        GameObject body = Quad(theme.skyBody, ImageMaterial(theme.skyBody, 2981, folder + "Body.mat"));
+        body.transform.position = new Vector3(6.3f, 6.2f, 23f);
+        body.transform.localScale = new Vector3(2.6f, 2.6f, 1f);
     }
 
     /// <summary>
-    /// Ημιδιαφανές πέπλο ανάμεσα στο φόντο και στη δράση. Το φόντο «σβήνει» λίγο και δείχνει πιο
-    /// μακριά, ώστε ο παίκτης, τα εμπόδια και οι εχθροί να ξεχωρίζουν καθαρά.
+    /// Ο collider του εδάφους μένει όπως ήταν (πάνω πλευρά στο y = 0). Αντί για τον μονόχρωμο κύβο
+    /// φαίνεται μια εικόνα με υφή, λίγο πίσω από τη δράση, που κυλάει με το GroundScroll.
     /// </summary>
-    static void CreateHaze(Theme theme, float height, float bottom)
+    static GroundScroll CreateGround(Theme theme)
     {
-        var material = new Material(Shader.Find("Sprites/Default")) { color = theme.haze };
-        SaveMaterial(material, MATERIALS + "Haze_" + theme.sceneName + ".mat");
-
-        GameObject haze = GameObject.CreatePrimitive(PrimitiveType.Quad);
-        haze.name = "BackgroundHaze";
-        Object.DestroyImmediate(haze.GetComponent<MeshCollider>());
-        haze.GetComponent<Renderer>().sharedMaterial = material;
-        haze.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        haze.transform.position = new Vector3(0f, bottom + height / 2f, 15f);
-        haze.transform.localScale = new Vector3(WIDE_HALF_WIDTH * 2f + 2f, height, 1f);
-    }
-
-    static void CreateGround(Theme theme)
-    {
-        GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        ground.name = "Ground";
+        var ground = new GameObject("Ground");
         ground.tag = "Ground";
-        ground.transform.position = new Vector3(0f, -1.5f, 0f);       // η πάνω πλευρά στο y = 0
+        ground.transform.position = new Vector3(0f, -1.5f, 0f);
         ground.transform.localScale = new Vector3(WIDE_HALF_WIDTH * 2f + 1f, 3f, 3f);
+        ground.AddComponent<BoxCollider>();
 
-        var material = new Material(Shader.Find("Standard"));
-        material.color = theme.ground;
-        material.SetFloat("_Glossiness", 0.1f);
-        SaveMaterial(material, MATERIALS + "Ground_" + theme.sceneName + ".mat");
-        ground.GetComponent<Renderer>().sharedMaterial = material;
+        const float tileWidth = 8f, height = 2.8125f, top = 0.2f;
+        float width = WIDE_HALF_WIDTH * 2f + 2f;
+        Material material = ImageMaterial(theme.ground, 3000, MATERIALS + "Ground_" + theme.sceneName + ".mat");
+        material.mainTextureScale = new Vector2(width / tileWidth, 1f);
+        EditorUtility.SetDirty(material);
+
+        GameObject picture = Quad("GroundPicture", material);
+        picture.transform.position = new Vector3(0f, top - height / 2f, 1f);
+        picture.transform.localScale = new Vector3(width, height, 1f);
+
+        var scroll = picture.AddComponent<GroundScroll>();
+        scroll.tileWidth = tileWidth;
+        return scroll;
     }
 
-    static GameObject CreatePlayer(AnimatorController controller)
+    static GameObject CreatePlayer(AnimatorController controller, Theme theme)
     {
         var player = new GameObject("Player");
         player.tag = "Player";
         player.transform.position = new Vector3(PLAYER_X, 0f, 0f);
 
         GameObject model = AddModel(player, CHARACTER, PLAYER_HEIGHT, 2f, PLAYER_YAW);
+        Paint(model, theme.sceneName, CHARACTER, theme.palette);
+        AddShadow(player, 1.2f);
         Animator animator = model.GetComponent<Animator>();
         if (animator == null) animator = model.AddComponent<Animator>();
         animator.runtimeAnimatorController = controller;
@@ -775,13 +913,13 @@ public static class Askisi2Builder
         pc.coinSound = Load<AudioClip>(SFX + "Coin.wav");
         pc.enemyHitSound = Load<AudioClip>(SFX + "Hit.wav");
         pc.crashSound = Load<AudioClip>(SFX + "Explosion.wav");
-        pc.dirtParticle = CreateDirtParticle(player.transform);
+        pc.dirtParticle = CreateDirtParticle(player.transform, theme.dust);
         pc.explosionParticle = CreateExplosionParticle(player.transform);
         return player;
     }
 
     // Σκόνη στα πόδια όσο τρέχει (Εργαστήριο 5). Play On Awake κλειστό· την ελέγχει ο κώδικας.
-    static ParticleSystem CreateDirtParticle(Transform parent)
+    static ParticleSystem CreateDirtParticle(Transform parent, Color color)
     {
         ParticleSystem ps = NewParticleSystem("DirtParticle", parent, new Vector3(-0.3f, 0.05f, 0f));
         var main = ps.main;
@@ -789,7 +927,7 @@ public static class Askisi2Builder
         main.startLifetime = 0.5f;
         main.startSpeed = 2f;
         main.startSize = 0.2f;
-        main.startColor = new Color(0.45f, 0.35f, 0.25f, 0.8f);
+        main.startColor = color;
         main.gravityModifier = 0.5f;
         var emission = ps.emission;
         emission.rateOverTime = 25f;
@@ -839,7 +977,7 @@ public static class Askisi2Builder
     // ---------------------------------------------------------------------------------------
     // UI (TextMeshPro, Εργαστήριο 9)
 
-    static void CreateUI(GameManager manager)
+    static void CreateUI(GameManager manager, Color panel)
     {
         var canvasGo = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         var canvas = canvasGo.GetComponent<Canvas>();
@@ -850,47 +988,81 @@ public static class Askisi2Builder
         scaler.matchWidthOrHeight = 0.5f;
         Transform root = canvasGo.transform;
 
-        // Σκούρα λωρίδα πάνω, ώστε τα κείμενα να διαβάζονται σε κάθε background.
-        RectTransform bar = Panel(root, "TopBar", new Color(0f, 0f, 0f, 0.45f));
-        bar.anchorMin = new Vector2(0f, 1f);
-        bar.anchorMax = new Vector2(1f, 1f);
-        bar.pivot = new Vector2(0.5f, 1f);
-        bar.sizeDelta = new Vector2(0f, 80f);
-        bar.anchoredPosition = Vector2.zero;
+        Sprite round = Load<Sprite>(TEX + "UI_Round.png");
 
-        manager.coinsText = MakeText(bar, "CoinsText", new Vector2(0f, 0.5f), new Vector2(30f, 0f), new Vector2(500f, 70f),
-                                 44, TextAlignmentOptions.MidlineLeft, "Νομίσματα: 0");
-        manager.progressText = MakeText(bar, "ProgressText", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900f, 70f),
-                                    40, TextAlignmentOptions.Center, "");
-        manager.livesText = MakeText(bar, "LivesText", new Vector2(1f, 0.5f), new Vector2(-30f, 0f), new Vector2(400f, 70f),
-                                 44, TextAlignmentOptions.MidlineRight, "Ζωές: 3");
+        // Στρογγυλεμένα πλαίσια, ώστε τα κείμενα να διαβάζονται σε κάθε φόντο.
+        RectTransform coins = Box(root, "CoinsPanel", round, panel, new Vector2(0f, 1f), new Vector2(24f, -18f), new Vector2(380f, 78f));
+        Icon(coins, "CoinIcon", TEX + "UI_Coin.png");
+        manager.coinsText = MakeText(coins, "CoinsText", new Vector2(0f, 0.5f), new Vector2(84f, 0f), new Vector2(290f, 70f),
+                                 40, TextAlignmentOptions.MidlineLeft, "Νομίσματα: 0");
+
+        RectTransform lives = Box(root, "LivesPanel", round, panel, new Vector2(1f, 1f), new Vector2(-24f, -18f), new Vector2(260f, 78f));
+        Icon(lives, "HeartIcon", TEX + "UI_Heart.png");
+        manager.livesText = MakeText(lives, "LivesText", new Vector2(0f, 0.5f), new Vector2(84f, 0f), new Vector2(170f, 70f),
+                                 40, TextAlignmentOptions.MidlineLeft, "Ζωές: 3");
+
+        // Τίτλος και μπάρα προόδου
+        RectTransform progress = Box(root, "ProgressPanel", round, panel, new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(780f, 96f));
+        manager.progressText = MakeText(progress, "ProgressText", new Vector2(0.5f, 1f), new Vector2(0f, -6f), new Vector2(760f, 56f),
+                                    36, TextAlignmentOptions.Center, "");
+        RectTransform track = Box(progress, "Track", round, new Color(1f, 1f, 1f, 0.22f), new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(700f, 18f));
+        track.GetComponent<Image>().pixelsPerUnitMultiplier = 3f;
+        RectTransform fill = Box(track, "Fill", round, new Color(1f, 0.8f, 0.2f), Vector2.zero, Vector2.zero, Vector2.zero);
+        fill.GetComponent<Image>().pixelsPerUnitMultiplier = 3f;
+        fill.anchorMin = Vector2.zero;
+        fill.anchorMax = new Vector2(0f, 1f);
+        fill.pivot = new Vector2(0f, 0.5f);
+        fill.offsetMin = fill.offsetMax = Vector2.zero;
+        manager.progressFill = fill;
 
         // Μήνυμα συλλογής νομίσματος ή απώλειας ζωής (ερώτημα 6)
+        RectTransform message = Box(root, "MessagePanel", round, panel, new Vector2(0.5f, 1f), new Vector2(0f, -130f), new Vector2(760f, 80f));
+        manager.messagePanel = message.gameObject;
         manager.messageText = MakeText(root, "MessageText", new Vector2(0.5f, 1f), new Vector2(0f, -130f), new Vector2(1200f, 80f),
-                                   52, TextAlignmentOptions.Center, "");
+                                   48, TextAlignmentOptions.Center, "");
         manager.messageText.color = new Color(1f, 0.85f, 0.25f);
 
         // Οδηγίες χειρισμού κάτω
-        TextMeshProUGUI help = MakeText(root, "ControlsText", new Vector2(0.5f, 0f), new Vector2(0f, 20f), new Vector2(1600f, 50f),
+        RectTransform helpBox = Box(root, "ControlsPanel", round, panel, new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(1100f, 58f));
+        TextMeshProUGUI help = MakeText(helpBox, "ControlsText", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1080f, 50f),
                                     30, TextAlignmentOptions.Center, "Space: άλμα    R: επανεκκίνηση (μετά το τέλος)    Enter: επόμενη πίστα");
-        help.color = new Color(1f, 1f, 1f, 0.8f);
+        help.color = new Color(1f, 1f, 1f, 0.95f);
 
         // Πάνελ τέλους (Game Over ή τερματισμός), κρυφό στην αρχή
-        RectTransform end = Panel(root, "EndPanel", new Color(0f, 0f, 0f, 0.7f));
-        end.anchorMin = end.anchorMax = end.pivot = new Vector2(0.5f, 0.5f);
-        end.sizeDelta = new Vector2(1100f, 450f);
+        RectTransform end = Box(root, "EndPanel", round, new Color(0.04f, 0.05f, 0.14f, 0.86f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1100f, 450f));
         manager.endPanel = end.gameObject;
         manager.endText = MakeText(end, "EndText", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1050f, 420f),
                                110, TextAlignmentOptions.Center, "");
         manager.endText.fontStyle = FontStyles.Bold;
     }
 
-    static RectTransform Panel(Transform parent, string name, Color color)
+    static RectTransform Box(Transform parent, string name, Sprite sprite, Color color, Vector2 anchor, Vector2 position, Vector2 size)
     {
         var go = new GameObject(name, typeof(RectTransform), typeof(Image));
         go.transform.SetParent(parent, false);
-        go.GetComponent<Image>().color = color;
-        return (RectTransform)go.transform;
+        var image = go.GetComponent<Image>();
+        image.sprite = sprite;
+        image.type = Image.Type.Sliced;
+        image.color = color;
+        image.raycastTarget = false;
+        var rt = (RectTransform)go.transform;
+        rt.anchorMin = rt.anchorMax = rt.pivot = anchor;
+        rt.anchoredPosition = position;
+        rt.sizeDelta = size;
+        return rt;
+    }
+
+    static void Icon(Transform parent, string name, string spritePath)
+    {
+        var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+        go.transform.SetParent(parent, false);
+        var image = go.GetComponent<Image>();
+        image.sprite = Load<Sprite>(spritePath);
+        image.raycastTarget = false;
+        var rt = (RectTransform)go.transform;
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 0.5f);
+        rt.anchoredPosition = new Vector2(18f, 0f);
+        rt.sizeDelta = new Vector2(52f, 52f);
     }
 
     static TextMeshProUGUI MakeText(Transform parent, string name, Vector2 anchor, Vector2 position, Vector2 size,
@@ -922,10 +1094,21 @@ public static class Askisi2Builder
         return asset;
     }
 
-    static void SaveMaterial(Material material, string path)
+    static Material SaveMaterial(Material material, string path)
     {
-        AssetDatabase.DeleteAsset(path);   // σε νέο build αντικαθίσταται
-        AssetDatabase.CreateAsset(material, path);
+        var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (existing == null)
+        {
+            AssetDatabase.CreateAsset(material, path);
+            return material;
+        }
+
+        // Ενημέρωση στη θέση του: όσα prefabs το χρησιμοποιούν δεν χάνουν την αναφορά.
+        material.name = existing.name;
+        EditorUtility.CopySerialized(material, existing);
+        EditorUtility.SetDirty(existing);
+        Object.DestroyImmediate(material);
+        return existing;
     }
 
     static void AddTag(string tag)

@@ -25,6 +25,8 @@ public class GameManager : MonoBehaviour
     public TextMeshProUGUI livesText;
     public TextMeshProUGUI progressText;
     public TextMeshProUGUI messageText;
+    public GameObject messagePanel;          // το πλαίσιο πίσω από το μήνυμα
+    public RectTransform progressFill;       // το γεμάτο μέρος της μπάρας προόδου
     public GameObject endPanel;
     public TextMeshProUGUI endText;
 
@@ -50,7 +52,7 @@ public class GameManager : MonoBehaviour
     {
         Time.timeScale = 1f;   // σε περίπτωση που η προηγούμενη σκηνή έμεινε «παγωμένη»
         endPanel.SetActive(false);
-        messageText.gameObject.SetActive(false);
+        ShowMessagePanel(false);
         UpdateUI();
         SetProgress(0f);
     }
@@ -59,7 +61,7 @@ public class GameManager : MonoBehaviour
     {
         // unscaledTime: δουλεύει και όταν το παιχνίδι είναι παγωμένο (timeScale = 0).
         if (messageText.gameObject.activeSelf && Time.unscaledTime > messageHideTime)
-            messageText.gameObject.SetActive(false);
+            ShowMessagePanel(false);
 
         if (IsRunning) return;
 
@@ -93,6 +95,8 @@ public class GameManager : MonoBehaviour
     public void SetProgress(float progress)
     {
         progressText.text = levelTitle + "   Διαδρομή: " + Mathf.RoundToInt(progress * 100f) + "%";
+        progressFill.anchorMax = new Vector2(progress, 1f);
+        progressFill.gameObject.SetActive(progress > 0.02f);   // πολύ μικρό πλαίσιο παραμορφώνεται
     }
 
     public void GameOver()
@@ -131,8 +135,14 @@ public class GameManager : MonoBehaviour
     void ShowMessage(string text)
     {
         messageText.text = text;
-        messageText.gameObject.SetActive(true);
+        ShowMessagePanel(true);
         messageHideTime = Time.unscaledTime + 1.5f;
+    }
+
+    void ShowMessagePanel(bool visible)
+    {
+        messageText.gameObject.SetActive(visible);
+        messagePanel.SetActive(visible);
     }
 
     void UpdateUI()
