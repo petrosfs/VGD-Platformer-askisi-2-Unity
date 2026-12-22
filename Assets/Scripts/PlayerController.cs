@@ -55,14 +55,18 @@ public class PlayerController : MonoBehaviour
     void Update()
     {
         if (Input.GetKeyDown(KeyCode.Space) && isOnGround && gameManager.IsRunning)
-        {
-            // Μηδενίζουμε την κάθετη ταχύτητα ώστε το άλμα να έχει πάντα το ίδιο ύψος.
-            playerRb.velocity = new Vector3(playerRb.velocity.x, 0f, playerRb.velocity.z);
-            playerRb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
-            SetGrounded(false);
-            playerAnim.SetTrigger("Jump_trig");
-            playerAudio.PlayOneShot(jumpSound, 0.8f);
-        }
+            Jump();
+    }
+
+    /// <summary>Άλμα (ερώτημα 4): στιγμιαία δύναμη προς τα πάνω, animation και ήχος.</summary>
+    void Jump()
+    {
+        // Μηδενίζουμε την κάθετη ταχύτητα ώστε το άλμα να έχει πάντα το ίδιο ύψος.
+        playerRb.velocity = new Vector3(playerRb.velocity.x, 0f, playerRb.velocity.z);
+        playerRb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
+        SetGrounded(false);
+        playerAnim.SetTrigger("Jump_trig");
+        playerAudio.PlayOneShot(jumpSound, 0.8f);
     }
 
     void OnCollisionEnter(Collision collision)

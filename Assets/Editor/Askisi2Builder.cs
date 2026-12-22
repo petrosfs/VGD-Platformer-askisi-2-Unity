@@ -31,6 +31,7 @@ public static class Askisi2Builder
     const string SCENES = "Assets/Scenes/";
     const string TMP_SETTINGS = "Assets/TextMesh Pro/Resources/TMP Settings.asset";
     const string TMP_ESSENTIALS = "Packages/com.unity.textmeshpro/Package Resources/TMP Essential Resources.unitypackage";
+    const string TMP_FALLBACK_FONT = "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF - Fallback.asset";
 
     const string CHARACTER = QT + "Character/Character.fbx";
     const string COIN = QT + "Powerups and Pickups/Coin.fbx";
@@ -130,7 +131,7 @@ public static class Askisi2Builder
             Debug.Log("Askisi2: εισαγωγή των TMP Essential Resources. Το build συνεχίζει μόλις τελειώσει " +
                       "(αν δεν συνεχίσει, τρέξτε ξανά Askisi2 → Build All Levels).");
             AssetDatabase.importPackageCompleted += OnTmpImported;
-            AssetDatabase.ImportPackage(TMP_ESSENTIALS, false);
+            AssetDatabase.ImportPackage(Path.GetFullPath(TMP_ESSENTIALS), false);   // πλήρης διαδρομή του πακέτου
             return;
         }
 
@@ -143,6 +144,7 @@ public static class Askisi2Builder
             Directory.CreateDirectory(dir);
 
         ConfigureImports();
+        ConfigureFont();
         AssetDatabase.Refresh();
 
         AnimatorController playerController = CreatePlayerController();
@@ -191,6 +193,28 @@ public static class Askisi2Builder
             importer.maxTextureSize = 4096;
             importer.SaveAndReimport();
         }
+    }
+
+    // Τα ελληνικά γράμματα έρχονται από την εφεδρική (dynamic) γραμματοσειρά του TextMeshPro.
+    // Ο atlas 512x512 γεμίζει και κάποια γράμματα (π.χ. «Π») εμφανίζονται ως τετράγωνο,
+    // γι αυτό τον μεγαλώνουμε σε 1024x1024 και προσθέτουμε από την αρχή όλο το αλφάβητο.
+    static void ConfigureFont()
+    {
+        var font = Load<TMP_FontAsset>(TMP_FALLBACK_FONT);
+        if (font == null) return;
+
+        var serialized = new SerializedObject(font);
+        serialized.FindProperty("m_AtlasWidth").intValue = 1024;
+        serialized.FindProperty("m_AtlasHeight").intValue = 1024;
+        serialized.ApplyModifiedProperties();
+        font.ClearFontAssetData(true);
+
+        string greek = "ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩαβγδεζηθικλμνξοπρσςτυφχψωΆΈΉΊΌΎΏάέήίόύώϊϋΐΰ";
+        if (!font.TryAddCharacters(greek, out string missing))
+            Debug.LogWarning("Askisi2: δεν προστέθηκαν στη γραμματοσειρά τα: " + missing);
+
+        EditorUtility.SetDirty(font.atlasTexture);
+        EditorUtility.SetDirty(font);
     }
 
     static void ConfigureAnimatedModel(string path)
@@ -463,7 +487,9 @@ public static class Askisi2Builder
 
         var model = (GameObject)PrefabUtility.InstantiatePrefab(asset);
         model.transform.SetParent(parent.transform, false);
-        model.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+        // Κρατάμε την περιστροφή που έχει το ίδιο το μοντέλο (κάποια FBX έρχονται γυρισμένα -90° στον X,
+        // αλλιώς θα εμφανίζονταν «ξαπλωμένα») και προσθέτουμε τη στροφή γύρω από τον κατακόρυφο άξονα.
+        model.transform.localRotation = Quaternion.Euler(0f, yaw, 0f) * asset.transform.localRotation;
 
         Bounds b = LocalBounds(parent, model);
         float scale = 1f;

@@ -6,9 +6,10 @@
 1. Unity Hub με editor **2022.3.62f3**.
 2. `git clone` του repo και Unity Hub → **Add → Add project from disk**.
 3. Το πρώτο άνοιγμα φτιάχνει τον φάκελο `Library` (μερικά λεπτά).
-4. Μενού **Askisi2 → Build All Levels**: φτιάχνει prefabs, Animator Controllers και τις σκηνές `Level1`, `Level2`.
-   Την πρώτη φορά εισάγει πρώτα τα TMP Essential Resources και μετά συνεχίζει (αν δεν συνεχίσει, ξανά το ίδιο μενού).
-5. Άνοιγμα `Assets/Scenes/Level1` και Play.
+4. Άνοιγμα `Assets/Scenes/Level1` και Play.
+
+Τα prefabs, οι Animator Controllers και οι σκηνές `Level1`, `Level2` υπάρχουν ήδη στο repo. Το μενού
+**Askisi2 → Build All Levels** τα ξαναφτιάχνει από την αρχή (χρειάζεται μόνο αν αλλάξει το builder).
 
 ## Χειρισμός
 | Πλήκτρο | Ενέργεια |

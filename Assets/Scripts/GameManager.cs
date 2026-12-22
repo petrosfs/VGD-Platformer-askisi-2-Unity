@@ -119,7 +119,7 @@ public class GameManager : MonoBehaviour
         if (effectsSource != null && finishSound != null) effectsSource.PlayOneShot(finishSound);
 
         string next = isLastLevel ? "Enter: ξανά από την αρχή" : "Enter: επόμενη πίστα";
-        ShowEnd("ΤΕΡΜΑΤΙΣΜΟΣ!\n<size=50%>Νομίσματα: " + coins + "\n" + next + "   R: ξανά αυτή η πίστα</size>");
+        ShowEnd("ΤΕΡΜΑΤΙΣΜΟΣ!\n<size=50%>Νομίσματα: " + coins + "\n" + next + "\nR: ξανά αυτή η πίστα</size>");
     }
 
     void ShowEnd(string text)
