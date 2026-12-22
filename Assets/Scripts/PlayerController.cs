@@ -54,7 +54,7 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Space) && isOnGround && gameManager.IsRunning)
+        if (Input.GetKeyDown(KeyCode.Space) && isOnGround && gameManager.IsRunning && !gameManager.InputBlocked)
             Jump();
     }
 

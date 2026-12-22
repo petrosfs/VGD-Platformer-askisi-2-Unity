@@ -15,11 +15,15 @@
 | Πλήκτρο | Ενέργεια |
 |---|---|
 | Space | Άλμα |
+| Esc | Μενού παύσης (Συνέχεια, Επανεκκίνηση πίστας, Πληροφορίες, Έξοδος) ή κλείσιμο παραθύρου |
 | R | Επανεκκίνηση πίστας (μετά από Game Over ή τερματισμό) |
 | Enter | Επόμενη πίστα (μετά τον τερματισμό) |
 
+Το εικονίδιο **i** πάνω δεξιά ανοίγει τους κανόνες του παιχνιδιού. Στα μενού δουλεύουν το ποντίκι και τα
+βελάκια με Enter ή Space.
+
 ## Δομή
-- `Assets/Scripts` — λογική παιχνιδιού: `PlayerController`, `GameManager`, `SpawnManager`, `MoveLeft`, `RepeatBackground`, `Enemy`, `Coin`, `BlobShadow`, `GroundScroll`.
+- `Assets/Scripts` — λογική παιχνιδιού: `PlayerController`, `GameManager`, `SpawnManager`, `MoveLeft`, `RepeatBackground`, `Enemy`, `Coin`, `BlobShadow`, `GroundScroll`, `PauseMenu`.
 - `Assets/Editor/Askisi2Builder.cs` — φτιάχνει prefabs, Animator Controllers και σκηνές· το `Askisi2Art.cs` τις εικόνες.
 - `Assets/Game` — prefabs, υλικά, εικόνες και Animator Controllers που παράγει το builder.
 - `Assets/ThirdParty` — μοντέλα, εικόνες και ήχοι CC0 (βλ. `CREDITS.md`).

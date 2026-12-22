@@ -39,7 +39,12 @@ public class GameManager : MonoBehaviour
     [Header("Παίκτης")]
     public Transform player;
 
+    [Header("Μενού")]
+    public PauseMenu pauseMenu;
+
     public bool IsRunning => !gameOver && !finished;
+    // Με ανοιχτό μενού τα πλήκτρα του παιχνιδιού (Space, R, Enter) δεν μετράνε.
+    public bool InputBlocked => pauseMenu != null && pauseMenu.BlocksInput;
     public int ObstaclesPassed { get; private set; }
     public float PlayerX => player != null ? player.position.x : 0f;
 
@@ -63,7 +68,7 @@ public class GameManager : MonoBehaviour
         if (messageText.gameObject.activeSelf && Time.unscaledTime > messageHideTime)
             ShowMessagePanel(false);
 
-        if (IsRunning) return;
+        if (IsRunning || InputBlocked) return;
 
         if (Input.GetKeyDown(KeyCode.R))
             LoadScene(SceneManager.GetActiveScene().name);

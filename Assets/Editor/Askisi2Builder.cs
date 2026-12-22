@@ -6,6 +6,7 @@ using UnityEditor;
 using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
@@ -1023,9 +1024,9 @@ public static class Askisi2Builder
         manager.messageText.color = new Color(1f, 0.85f, 0.25f);
 
         // Οδηγίες χειρισμού κάτω
-        RectTransform helpBox = Box(root, "ControlsPanel", round, panel, new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(1100f, 58f));
-        TextMeshProUGUI help = MakeText(helpBox, "ControlsText", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1080f, 50f),
-                                    30, TextAlignmentOptions.Center, "Space: άλμα    R: επανεκκίνηση (μετά το τέλος)    Enter: επόμενη πίστα");
+        RectTransform helpBox = Box(root, "ControlsPanel", round, panel, new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(1360f, 58f));
+        TextMeshProUGUI help = MakeText(helpBox, "ControlsText", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1340f, 50f),
+                                    30, TextAlignmentOptions.Center, "Space: άλμα    Esc: παύση    R: επανεκκίνηση (μετά το τέλος)    Enter: επόμενη πίστα");
         help.color = new Color(1f, 1f, 1f, 0.95f);
 
         // Πάνελ τέλους (Game Over ή τερματισμός), κρυφό στην αρχή
@@ -1034,6 +1035,124 @@ public static class Askisi2Builder
         manager.endText = MakeText(end, "EndText", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1050f, 420f),
                                110, TextAlignmentOptions.Center, "");
         manager.endText.fontStyle = FontStyles.Bold;
+
+        CreateMenus(manager, root, round, panel);
+    }
+
+    // Μενού παύσης και πληροφορίες. Μπαίνουν τελευταία στον Canvas, ώστε να σχεδιάζονται πάνω από όλα.
+    static void CreateMenus(GameManager manager, Transform root, Sprite round, Color panel)
+    {
+        // Χωρίς EventSystem τα κουμπιά δεν δέχονται ούτε ποντίκι ούτε πληκτρολόγιο.
+        new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+
+        var menu = root.gameObject.AddComponent<PauseMenu>();
+        manager.pauseMenu = menu;
+
+        // Στρογγυλό εικονίδιο «i» κάτω από τις ζωές.
+        menu.infoIcon = MakeButton(root, "InfoIcon", round, new Vector2(1f, 1f), new Vector2(-24f, -108f),
+                                   new Vector2(76f, 76f), "i", 52);
+        menu.infoIcon.GetComponent<Image>().pixelsPerUnitMultiplier = 0.74f;    // γωνίες τόσο μεγάλες που γίνεται κύκλος
+        var noNavigation = menu.infoIcon.navigation;
+        noNavigation.mode = Navigation.Mode.None;    // τα βελάκια του μενού να μη φτάνουν ως εδώ
+        menu.infoIcon.navigation = noNavigation;
+
+        // Σκούρο φόντο σε όλη την οθόνη
+        RectTransform shade = Box(root, "Shade", null, new Color(0f, 0f, 0f, 0.6f), Vector2.zero, Vector2.zero, Vector2.zero);
+        shade.anchorMax = Vector2.one;
+        shade.GetComponent<Image>().raycastTarget = true;
+        menu.shade = shade.gameObject;
+
+        Color window = new Color(panel.r * 0.5f, panel.g * 0.5f, panel.b * 0.5f, 0.97f);
+        Vector2 center = new Vector2(0.5f, 0.5f), top = new Vector2(0.5f, 1f), bottom = new Vector2(0.5f, 0f);
+
+        RectTransform pause = Box(root, "PausePanel", round, window, center, Vector2.zero, new Vector2(640f, 600f));
+        menu.pausePanel = pause.gameObject;
+        MakeText(pause, "Title", top, new Vector2(0f, -30f), new Vector2(600f, 100f), 72, TextAlignmentOptions.Center, "ΠΑΥΣΗ")
+            .fontStyle = FontStyles.Bold;
+        Vector2 size = new Vector2(480f, 88f);
+        menu.resumeButton = MakeButton(pause, "ResumeButton", round, top, new Vector2(0f, -160f), size, "Συνέχεια", 40);
+        menu.restartButton = MakeButton(pause, "RestartButton", round, top, new Vector2(0f, -262f), size, "Επανεκκίνηση πίστας", 40);
+        menu.infoButton = MakeButton(pause, "InfoButton", round, top, new Vector2(0f, -364f), size, "Πληροφορίες", 40);
+        menu.quitButton = MakeButton(pause, "QuitButton", round, top, new Vector2(0f, -466f), size, "Έξοδος", 40);
+
+        RectTransform info = Box(root, "InfoPanel", round, window, center, Vector2.zero, new Vector2(1640f, 920f));
+        menu.infoPanel = info.gameObject;
+        MakeText(info, "Title", top, new Vector2(0f, -24f), new Vector2(1500f, 80f), 56, TextAlignmentOptions.Center,
+                 "Πληροφορίες και κανόνες").fontStyle = FontStyles.Bold;
+        Column(info, "LeftText", new Vector2(50f, -130f), InfoLeft());
+        Column(info, "RightText", new Vector2(840f, -130f), InfoRight());
+        menu.closeInfoButton = MakeButton(info, "CloseButton", round, bottom, new Vector2(0f, 30f),
+                                          new Vector2(420f, 80f), "Κλείσιμο (Esc)", 38);
+
+        shade.gameObject.SetActive(false);
+        pause.gameObject.SetActive(false);
+        info.gameObject.SetActive(false);
+    }
+
+    static Button MakeButton(Transform parent, string name, Sprite sprite, Vector2 anchor, Vector2 position, Vector2 size,
+                             string label, float fontSize)
+    {
+        RectTransform rt = Box(parent, name, sprite, Color.white, anchor, position, size);
+        var image = rt.GetComponent<Image>();
+        image.raycastTarget = true;    // για να δέχεται κλικ
+
+        // Το χρώμα αλλάζει όταν περνά το ποντίκι (μπλε) ή όταν είναι επιλεγμένο με τα βελάκια (πορτοκαλί).
+        var button = rt.gameObject.AddComponent<Button>();
+        button.targetGraphic = image;
+        ColorBlock colors = button.colors;
+        colors.normalColor = Askisi2Art.Hex("34468C");
+        colors.highlightedColor = Askisi2Art.Hex("4F69C6");
+        colors.selectedColor = Askisi2Art.Hex("E07B00");
+        colors.pressedColor = Askisi2Art.Hex("A85A00");
+        button.colors = colors;
+
+        MakeText(rt, "Label", new Vector2(0.5f, 0.5f), Vector2.zero, size, fontSize, TextAlignmentOptions.Center, label)
+            .fontStyle = FontStyles.Bold;
+        return button;
+    }
+
+    static void Column(Transform parent, string name, Vector2 position, string text)
+    {
+        TextMeshProUGUI column = MakeText(parent, name, new Vector2(0f, 1f), position, new Vector2(750f, 660f),
+                                          28, TextAlignmentOptions.TopLeft, text);
+        column.paragraphSpacing = 8f;
+    }
+
+    static string Heading(string title)
+    {
+        return "<color=#FFC928><size=120%><b>" + title + "</b></size></color>\n";
+    }
+
+    // Οι κανόνες όπως ισχύουν στον κώδικα (PlayerController, GameManager, SpawnManager). Είναι γραμμένοι
+    // γενικά, ώστε να ισχύουν για όλες τις πίστες.
+    static string InfoLeft()
+    {
+        return Heading("Στόχος") +
+               "Τρέξε ως τη σημαία στο τέλος της πίστας. Η σημαία εμφανίζεται όταν γεμίσει η μπάρα «Διαδρομή».\n\n" +
+               Heading("Χειρισμός") +
+               "Space: άλμα (μόνο όταν πατάς σε έδαφος ή πλατφόρμα)\n" +
+               "Esc: παύση ή κλείσιμο παραθύρου\n" +
+               "R: ξανά η πίστα (μετά από Game Over ή τερματισμό)\n" +
+               "Enter: επόμενη πίστα (μετά τον τερματισμό)\n\n" +
+               Heading("Εμπόδια") +
+               "Πήδα πάνω από τα εμπόδια χωρίς να τα αγγίξεις. Με ένα άγγιγμα είναι αμέσως Game Over, " +
+               "όσες ζωές κι αν έχεις.";
+    }
+
+    static string InfoRight()
+    {
+        return Heading("Εχθροί και ζωές") +
+               "Κάθε επαφή με εχθρό, ακόμη και από πάνω, κοστίζει μία ζωή. Ξεκινάς με 3 σε κάθε πίστα και " +
+               "στις 0 είναι Game Over. Μετά από χτύπημα δεν χάνεις άλλη για 1,2 δευτερόλεπτα.\n\n" +
+               Heading("Νομίσματα") +
+               "Τα μαζεύεις αγγίζοντάς τα. Μετρούν χωριστά σε κάθε πίστα.\n\n" +
+               Heading("Πλατφόρμες") +
+               "Πήδα πάνω τους για νομίσματα ή πέρνα από κάτω.\n\n" +
+               Heading("Πίστες") +
+               "Κάθε πίστα τελειώνει στη σημαία και με Enter ακολουθεί η επόμενη. Μετά την τελευταία " +
+               "ξαναρχίζεις από την πρώτη.\n\n" +
+               Heading("Ταχύτητα") +
+               "Όσο περνάς εμπόδια και εχθρούς, το παιχνίδι γίνεται πιο γρήγορο, ως ένα όριο.";
     }
 
     static RectTransform Box(Transform parent, string name, Sprite sprite, Color color, Vector2 anchor, Vector2 position, Vector2 size)
