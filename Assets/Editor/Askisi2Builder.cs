@@ -51,6 +51,10 @@ public static class Askisi2Builder
 
     // Οι μοντέλα του Quaternius κοιτάζουν προς +Z. Ο παίκτης στρίβει προς τα δεξιά (+X),
     // οι εχθροί προς τα αριστερά (-X), δηλαδή προς τον παίκτη.
+    // Για να ξεχωρίζουν τα εμπόδια από το φόντο
+    const float OUTLINE_WIDTH = 0.07f;                          // πάχος περιγράμματος σε μονάδες
+    static readonly Color OUTLINE_COLOR = new Color(1f, 0.82f, 0.12f);
+
     const float PLAYER_YAW = 90f;
     const float ENEMY_YAW = -90f;
 
@@ -72,6 +76,7 @@ public static class Askisi2Builder
         public bool isLast;
         public string background;
         public Color sky;
+        public Color haze;        // ημιδιαφανές πέπλο μπροστά από το φόντο (alpha = ένταση)
         public Color ground;
         public Color sun;
         public Color ambient;
@@ -89,6 +94,7 @@ public static class Askisi2Builder
         {
             sceneName = "Level1", title = "Level 1: Λόφοι", nextScene = "Level2", isLast = false,
             background = BG + "Level1_Hills/scenery_complete.png",
+            haze = new Color(0.93f, 0.85f, 0.78f, 0.4f),
             sky = new Color(0.93f, 0.85f, 0.78f), ground = new Color(0.17f, 0.12f, 0.11f),
             sun = new Color(1f, 0.92f, 0.8f), ambient = new Color(0.55f, 0.52f, 0.5f),
             platformBlock = QT + "Cubes/Cube_Grass_Single.fbx",
@@ -105,6 +111,7 @@ public static class Askisi2Builder
         {
             sceneName = "Level2", title = "Level 2: Πόλη", nextScene = "Level1", isLast = true,
             background = BG + "Level2_City/Background city Seamless.png",
+            haze = new Color(0.72f, 0.78f, 0.9f, 0.35f),
             sky = new Color(0.25f, 0.27f, 0.32f), ground = new Color(0.22f, 0.22f, 0.24f),
             sun = new Color(0.8f, 0.85f, 1f), ambient = new Color(0.45f, 0.47f, 0.55f),
             platformBlock = QT + "Cubes/Cube_Bricks.fbx",
@@ -401,9 +408,43 @@ public static class Askisi2Builder
         box.center = b.center;
         box.size = Vector3.Scale(b.size, new Vector3(0.85f, 0.9f, 1f));
 
+        AddOutline(root, model, b.size.z);
+
         AddKinematicBody(root);
         root.AddComponent<MoveLeft>().countAsObstacle = true;
         return SavePrefab(root, name);
+    }
+
+    /// <summary>
+    /// Έντονο περίγραμμα γύρω από το εμπόδιο: 8 αντίγραφα του μοντέλου σε ένα χρώμα χωρίς φωτισμό,
+    /// λίγο μετατοπισμένα προς κάθε κατεύθυνση και πίσω από το κανονικό μοντέλο. Η κάμερα είναι
+    /// ορθογραφική, οπότε από τα αντίγραφα φαίνεται μόνο ό,τι προεξέχει γύρω γύρω.
+    /// Έχουν μόνο renderer (όχι collider), άρα δεν αλλάζουν τις συγκρούσεις.
+    /// </summary>
+    static void AddOutline(GameObject root, GameObject model, float depth)
+    {
+        var material = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Obstacle_Outline.mat");
+
+        foreach (MeshFilter filter in model.GetComponentsInChildren<MeshFilter>())
+        {
+            Transform source = filter.transform;
+            for (int i = 0; i < 8; i++)
+            {
+                float angle = i * Mathf.PI / 4f;
+                var copy = new GameObject("Outline");
+                copy.transform.SetPositionAndRotation(
+                    source.position + new Vector3(Mathf.Cos(angle) * OUTLINE_WIDTH, Mathf.Sin(angle) * OUTLINE_WIDTH, depth + 0.1f),
+                    source.rotation);
+                copy.transform.localScale = source.lossyScale;
+                copy.transform.SetParent(root.transform, true);
+
+                copy.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
+                var renderer = copy.AddComponent<MeshRenderer>();
+                renderer.sharedMaterials = Enumerable.Repeat(material, filter.sharedMesh.subMeshCount).ToArray();
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+            }
+        }
     }
 
     static GameObject CreatePlatformPrefab(string blockPath, int blocks, string prefix)
@@ -522,6 +563,17 @@ public static class Askisi2Builder
     static string BuildLevel(Theme theme, AnimatorController playerController, GameObject coin, GameObject finish)
     {
         string prefix = theme.sceneName;
+
+        // Κοινό υλικό για το περίγραμμα των εμποδίων και στις δύο πίστες: δημιουργείται μία φορά,
+        // γιατί αν αντικαθιστόταν, τα prefabs της προηγούμενης πίστας θα έμεναν χωρίς υλικό.
+        var outline = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Obstacle_Outline.mat");
+        if (outline == null)
+            SaveMaterial(new Material(Shader.Find("Unlit/Color")) { color = OUTLINE_COLOR }, MATERIALS + "Obstacle_Outline.mat");
+        else
+        {
+            outline.color = OUTLINE_COLOR;
+            EditorUtility.SetDirty(outline);
+        }
 
         // Prefabs που αλλάζουν ανά πίστα (bonus 2: διαφορετικό εικαστικό)
         GameObject[] obstacles = theme.obstacles.Select(o => CreateObstaclePrefab(o, prefix)).ToArray();
@@ -653,6 +705,26 @@ public static class Askisi2Builder
         move.speed = 2.5f;                  // πιο αργά από τα εμπόδια: αίσθηση βάθους
         move.destroyOutOfBounds = false;
         bg.AddComponent<RepeatBackground>().copies = copies;
+
+        CreateHaze(theme, height, bottom);
+    }
+
+    /// <summary>
+    /// Ημιδιαφανές πέπλο ανάμεσα στο φόντο και στη δράση. Το φόντο «σβήνει» λίγο και δείχνει πιο
+    /// μακριά, ώστε ο παίκτης, τα εμπόδια και οι εχθροί να ξεχωρίζουν καθαρά.
+    /// </summary>
+    static void CreateHaze(Theme theme, float height, float bottom)
+    {
+        var material = new Material(Shader.Find("Sprites/Default")) { color = theme.haze };
+        SaveMaterial(material, MATERIALS + "Haze_" + theme.sceneName + ".mat");
+
+        GameObject haze = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        haze.name = "BackgroundHaze";
+        Object.DestroyImmediate(haze.GetComponent<MeshCollider>());
+        haze.GetComponent<Renderer>().sharedMaterial = material;
+        haze.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        haze.transform.position = new Vector3(0f, bottom + height / 2f, 15f);
+        haze.transform.localScale = new Vector3(WIDE_HALF_WIDTH * 2f + 2f, height, 1f);
     }
 
     static void CreateGround(Theme theme)
