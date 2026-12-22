@@ -7,8 +7,11 @@ using UnityEngine;
 /// </summary>
 public class MoveLeft : MonoBehaviour
 {
-    [Tooltip("Ταχύτητα σε μονάδες ανά δευτερόλεπτο. Το SpawnManager την αλλάζει με τη δυσκολία.")]
+    [Tooltip("Ταχύτητα σε μονάδες ανά δευτερόλεπτο.")]
     public float speed = 7f;
+
+    [Tooltip("Αν υπάρχει, η ταχύτητα έρχεται από εδώ και ανεβαίνει με τη δυσκολία (όχι για το background).")]
+    public SpawnManager spawner;
 
     [Tooltip("Αν καταστρέφεται όταν βγει από την οθόνη αριστερά (όχι για το background).")]
     public bool destroyOutOfBounds = true;
@@ -30,6 +33,8 @@ public class MoveLeft : MonoBehaviour
     {
         // Μετά το Game Over ή τον τερματισμό όλα σταματούν.
         if (gameManager != null && !gameManager.IsRunning) return;
+
+        if (spawner != null) speed = spawner.CurrentSpeed();
 
         // Space.World: η κίνηση γίνεται πάντα στον άξονα X του κόσμου, ακόμα κι αν το αντικείμενο έχει περιστροφή.
         transform.Translate(Vector3.left * speed * Time.deltaTime, Space.World);

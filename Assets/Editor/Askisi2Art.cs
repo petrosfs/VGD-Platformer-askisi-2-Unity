@@ -5,7 +5,7 @@ using UnityEngine;
 
 /// <summary>
 /// Φτιάχνει με κώδικα τις εικόνες του παιχνιδιού (ουρανό, σύννεφα, πόλη, έδαφος, σκιές, εικονίδια)
-/// και ξαναχρωματίζει τα CC0 επίπεδα των λόφων. Οι εικόνες αποθηκεύονται στο Assets/Game/Textures.
+/// και ξαναχρωματίζει τα CC0 επίπεδα των λόφων για την πίστα 1. Οι εικόνες αποθηκεύονται στο Assets/Game/Textures.
 /// Όλα τα σχέδια που κινούνται τυλίγονται οριζόντια, ώστε η επανάληψη να μη φαίνεται.
 /// </summary>
 public static class Askisi2Art
@@ -13,7 +13,6 @@ public static class Askisi2Art
     public const string FOLDER = "Assets/Game/Textures/";
     const string HILLS = "Assets/ThirdParty/Backgrounds/Level1_Hills/";
 
-    // ---------------------------------------------------------------------------------------
     // Καμβάς: (0,0) κάτω αριστερά, x που βγαίνει από τη μία πλευρά μπαίνει από την άλλη.
 
     class Canvas
@@ -119,7 +118,6 @@ public static class Askisi2Art
         return Hex(stops[stops.Length - 1].hex);
     }
 
-    // ---------------------------------------------------------------------------------------
     // Αποθήκευση και ρυθμίσεις εισαγωγής
 
     static string Save(Canvas canvas, string name, bool sprite = false, float border = 0f)
@@ -154,7 +152,6 @@ public static class Askisi2Art
         return path;
     }
 
-    // ---------------------------------------------------------------------------------------
     // Κοινά: σκιά και εικονίδια του UI
 
     public static void CreateCommon()
@@ -191,7 +188,6 @@ public static class Askisi2Art
         Save(heart, "UI_Heart", true);
     }
 
-    // ---------------------------------------------------------------------------------------
     // Πίστα 1: φωτεινή μέρα
 
     public static void CreateDay()
@@ -228,7 +224,15 @@ public static class Askisi2Art
         Recolor("middle_part.png", "L1_Mid", 920, (0.2f, "B4DF94"), (0.7f, "8FCB8C"));
         Recolor("foreground.png", "L1_Near", 1080, (0.25f, "86BF78"), (0.75f, "5FA377"));
 
-        CreateDayGround();
+        CreateGrassGround("L1", new GrassColors
+        {
+            soilLow = "5E3520", soilMid = "8E5430", soilHigh = "B9763F", soilLine = "5A311C",
+            stone = "9C5F34", stoneLight = "C08552", stoneDark = "4E2A18",
+            grass = "5FBF35", grassLight = "7FD949", grassEdge = "A9EC6C", blade = "8BE052",
+            petals = new[] { "FFF6D0", "FFD1E8" }, petalCount = 9,
+            topFar = "58AD35", topNear = "8FDC55", topBlades = new[] { "4B9F2D", "6CC540", "A5E86C" },
+            tuftSoil = "7A4A28", tuft = new[] { "3F9A2A", "56B936", "79D14B", "4AA830" },
+        });
     }
 
     /// <summary>
@@ -256,10 +260,32 @@ public static class Askisi2Art
         Save(canvas, name);
     }
 
-    // Έδαφος: 8 x 2.8 μονάδες, 128 pixel ανά μονάδα. Η πάνω άκρη είναι στο y = +0.2.
-    const int GROUND_W = 1024, GROUND_H = 360;
+    // Έδαφος: 8 μονάδες πλάτος, 128 pixel ανά μονάδα. Κάθε έδαφος έχει τέσσερις εικόνες:
+    // Ground (πρόσοψη), GroundTop (η πάνω επιφάνεια σαν λωρίδα) και TuftSmall/TuftLarge (βάση των εμποδίων).
+    const int GROUND_W = 1024, GROUND_H = 360, TOP_H = 96;
 
-    static void CreateDayGround()
+    class GrassColors
+    {
+        public string soilLow, soilMid, soilHigh, soilLine;
+        public string stone, stoneLight, stoneDark;
+        public string grass, grassLight, grassEdge, blade;
+        public string[] petals;
+        public int petalCount;
+        public string topFar, topNear;
+        public string[] topBlades;
+        public string tuftSoil;
+        public string[] tuft;
+    }
+
+    static void CreateGrassGround(string prefix, GrassColors c)
+    {
+        GrassFront(prefix + "_Ground", c);
+        GrassTop(prefix + "_GroundTop", c);
+        GrassTuft(prefix + "_TuftSmall", 1.1f, 11, c);
+        GrassTuft(prefix + "_TuftLarge", 1.8f, 25, c);
+    }
+
+    static void GrassFront(string name, GrassColors colors)
     {
         var g = new Canvas(GROUND_W, GROUND_H);
         var random = new System.Random(11);
@@ -269,8 +295,8 @@ public static class Askisi2Art
         for (int y = 0; y < top - 30; y++)
             for (int x = 0; x < GROUND_W; x++)
             {
-                Color c = Gradient(y / top, (0f, "5E3520"), (0.55f, "8E5430"), (1f, "B9763F"));
-                c *= 1f + (Mathf.PerlinNoise(x * 0.06f, y * 0.06f) - 0.5f) * 0.12f;
+                Color c = Gradient(y / top, (0f, colors.soilLow), (0.55f, colors.soilMid), (1f, colors.soilHigh));
+                c *= 1f + (Noise(x, y, 0.06f) - 0.5f) * 0.12f;
                 c.a = 1f;
                 g.pixels[y * GROUND_W + x] = c;
             }
@@ -279,40 +305,97 @@ public static class Askisi2Art
             float level = 90f + i * 100f;
             g.Fill(0, level - 14, GROUND_W, level + 14,
                    (x, y) => Mathf.Abs(y - level - 7f * Mathf.Sin(x * Mathf.PI * 2f * (3 + i) / GROUND_W)) < 3.5f,
-                   (x, y) => Hex("5A311C", 0.35f));
+                   (x, y) => Hex(colors.soilLine, 0.35f));
         }
         for (int i = 0; i < 36; i++)
         {
             float x = Range(random, 0, GROUND_W), y = Range(random, 14, top - 80), r = Range(random, 4, 11);
-            g.Ellipse(x, y - 3, r * 1.3f, r, Hex("4E2A18", 0.6f));
-            g.Ellipse(x, y, r * 1.3f, r, Hex(i % 3 == 0 ? "C08552" : "9C5F34"));
+            g.Ellipse(x, y - 3, r * 1.3f, r, Hex(colors.stoneDark, 0.6f));
+            g.Ellipse(x, y, r * 1.3f, r, Hex(i % 3 == 0 ? colors.stoneLight : colors.stone));
         }
 
         // Γρασίδι από πάνω, με «δόντια» προς το χώμα και μικρά φυλλαράκια
-        g.Rect(0, top - 46, GROUND_W, 46, Hex("5FBF35"));
+        g.Rect(0, top - 46, GROUND_W, 46, Hex(colors.grass));
         for (int i = 0; i < 32; i++)
-            g.Ellipse(i * 32f + Range(random, -6, 6), top - 46, 21, Range(random, 12, 22), Hex("5FBF35"));
-        g.Rect(0, top - 18, GROUND_W, 18, Hex("7FD949"));
-        g.Rect(0, top - 4, GROUND_W, 4, Hex("A9EC6C"));
+            g.Ellipse(i * 32f + Range(random, -6, 6), top - 46, 21, Range(random, 12, 22), Hex(colors.grass));
+        g.Rect(0, top - 18, GROUND_W, 18, Hex(colors.grassLight));
+        g.Rect(0, top - 4, GROUND_W, 4, Hex(colors.grassEdge));
         for (int i = 0; i < 60; i++)
         {
-            float x = Range(random, 0, GROUND_W), height = Range(random, 6, 8);
-            g.Fill(x - 7, top - 1, x + 7, top + height,
-                   (px, py) => py >= top - 1 && Mathf.Abs(px - x) < 6f * (1f - (py - top + 1) / (height + 1)),
-                   (a, b) => Hex("8BE052"));
+            float x = Range(random, 0, GROUND_W);
+            Blade(g, x, top - 1, Range(random, 6, 8), 6f, 0f, Hex(colors.blade));
         }
-        for (int i = 0; i < 9; i++)
+        for (int i = 0; i < colors.petalCount; i++)
         {
             float x = Range(random, 0, GROUND_W), y = Range(random, top - 38, top - 24);
-            Color petal = Hex(i % 2 == 0 ? "FFF6D0" : "FFD1E8");
-            for (int k = 0; k < 4; k++)
-                g.Ellipse(x + Mathf.Cos(k * Mathf.PI / 2f) * 5, y + Mathf.Sin(k * Mathf.PI / 2f) * 5, 4, 4, petal);
-            g.Ellipse(x, y, 3, 3, Hex("FFB400"));
+            Flower(g, x, y, 5f, Hex(colors.petals[i % colors.petals.Length]));
         }
-        Save(g, "L1_Ground");
+        Save(g, name);
     }
 
-    // ---------------------------------------------------------------------------------------
+    // Φυλλαράκι: φαρδύ στη βάση, μύτη στην κορυφή, γερμένο κατά lean pixels.
+    static void Blade(Canvas canvas, float x, float bottom, float height, float halfWidth, float lean, Color color)
+    {
+        float reach = halfWidth + Mathf.Abs(lean);
+        canvas.Fill(x - reach, bottom, x + reach, bottom + height, (px, py) =>
+        {
+            float t = (py - bottom) / height;
+            return t >= 0f && t <= 1f && Mathf.Abs(px - x - lean * t * t) < halfWidth * (1f - t);
+        }, (a, b) => color);
+    }
+
+    static void Flower(Canvas canvas, float x, float y, float size, Color petal)
+    {
+        for (int k = 0; k < 4; k++)
+            canvas.Ellipse(x + Mathf.Cos(k * Mathf.PI / 2f) * size, y + Mathf.Sin(k * Mathf.PI / 2f) * size, size * 0.8f, size * 0.8f, petal);
+        canvas.Ellipse(x, y, size * 0.6f, size * 0.6f, Hex("FFB400"));
+    }
+
+    /// <summary>
+    /// Η πάνω επιφάνεια του εδάφους: πιο σκούρα μακριά, πιο φωτεινή κοντά, με φυλλαράκια που μεγαλώνουν
+    /// όσο πλησιάζουν. Έτσι μια επίπεδη εικόνα δίνει την αίσθηση βάθους.
+    /// </summary>
+    static void GrassTop(string name, GrassColors c)
+    {
+        var g = new Canvas(GROUND_W, TOP_H);
+        var random = new System.Random(77);
+        float back = TOP_H - 8;
+
+        for (int y = 0; y < back; y++)
+            for (int x = 0; x < GROUND_W; x++)
+                g.pixels[y * GROUND_W + x] = Gradient(y / back, (0f, c.topNear), (1f, c.topFar));
+
+        for (int i = 0; i < 420; i++)
+        {
+            float y = Range(random, 0f, back - 1f), near = 1.4f - 0.9f * y / back;
+            float x = Range(random, 0, GROUND_W);
+            Blade(g, x, y, 9f * near, 1.8f * near, Range(random, -4f, 4f), Hex(c.topBlades[i % 3]));
+            if (i % 22 == 0 && c.petalCount > 0) Flower(g, x, y, 2.4f * near, Hex(c.petals[i % c.petals.Length]));
+        }
+        Save(g, name);
+    }
+
+    /// <summary>
+    /// Χώμα και γρασίδι που μπαίνουν μπροστά στη βάση ενός εμποδίου. Στις άκρες τα φύλλα είναι πιο
+    /// ψηλά, γιατί στη μέση το εμπόδιο τα έχει πατήσει. Πλάτος width μονάδες, 220 pixel ανά μονάδα.
+    /// </summary>
+    static void GrassTuft(string name, float width, int seed, GrassColors c)
+    {
+        var g = new Canvas(Mathf.RoundToInt(width * 220f), 90);
+        var random = new System.Random(seed);
+        g.Ellipse(g.w / 2f, 12f, g.w * 0.44f, 9f, Hex(c.tuftSoil));
+
+        int count = Mathf.RoundToInt(width * 34f);
+        for (int i = 0; i < count; i++)
+        {
+            float u = Range(random, 0f, 1f), edge = Mathf.Abs(u - 0.5f) * 2f;
+            float height = Range(random, 16f, 38f) * (0.55f + edge * 0.9f);
+            Blade(g, g.w * (0.08f + 0.84f * u), 6f + Range(random, 0f, 6f), height, 4.5f, Range(random, -10f, 10f),
+                  Hex(c.tuft[i % c.tuft.Length]));
+        }
+        Save(g, name);
+    }
+
     // Πίστα 2: βράδυ στην πόλη
 
     public static void CreateNight()
@@ -345,7 +428,13 @@ public static class Askisi2Art
         Skyline("L2_FarCity", 5, "2B3A78", "35468A", new[] { "7C8FD0", "5E70B8" }, 260, 620, 0.35f);
         Skyline("L2_MidCity", 9, "161F4F", "1E2960", new[] { "B7995E", "6F86C4", "8C7A55" }, 170, 430, 0.3f);
         CreateLamps();
-        CreateNightGround();
+        CreateStoneGround("L2", new StoneColors
+        {
+            roadLow = "12162E", roadHigh = "2A3052", grainLight = "4A5278", grainDark = "0C0F22", line = "D9B45A",
+            curb = "56618C", curbLight = "8793BC", curbEdge = "B9C3E4", curbJoint = "343D66", lightJoint = "6A769F",
+            topFar = "6572A3", topNear = "98A4D0", topJoint = "525E8C",
+            pebbles = new[] { "5D6791", "7F8BB8", "A3AED6" },
+        });
     }
 
     // 24 x 8 μονάδες (2048 x 683). Η βάση είναι στο κάτω μέρος της εικόνας.
@@ -398,18 +487,34 @@ public static class Askisi2Art
         Save(lamps, "L2_Lamps");
     }
 
-    static void CreateNightGround()
+    class StoneColors
+    {
+        public string roadLow, roadHigh, grainLight, grainDark, line;
+        public string curb, curbLight, curbEdge, curbJoint, lightJoint;
+        public string topFar, topNear, topJoint;
+        public string[] pebbles;
+    }
+
+    static void CreateStoneGround(string prefix, StoneColors c)
+    {
+        StoneFront(prefix + "_Ground", c);
+        StoneTop(prefix + "_GroundTop", c);
+        PebbleTuft(prefix + "_TuftSmall", 1.1f, 11, c);
+        PebbleTuft(prefix + "_TuftLarge", 1.8f, 25, c);
+    }
+
+    static void StoneFront(string name, StoneColors colors)
     {
         var g = new Canvas(GROUND_W, GROUND_H);
         var random = new System.Random(23);
-        float top = GROUND_H - 2;
+        float top = GROUND_H - 8;
 
         // Άσφαλτος με κόκκους και διακεκομμένη γραμμή
         for (int y = 0; y < top - 74; y++)
             for (int x = 0; x < GROUND_W; x++)
             {
-                Color c = Gradient(y / top, (0f, "12162E"), (0.8f, "2A3052"));
-                c *= 1f + (Mathf.PerlinNoise(x * 0.11f, y * 0.11f) - 0.5f) * 0.18f;
+                Color c = Gradient(y / top, (0f, colors.roadLow), (0.8f, colors.roadHigh));
+                c *= 1f + (Noise(x, y, 0.11f) - 0.5f) * 0.18f;
                 c.a = 1f;
                 g.pixels[y * GROUND_W + x] = c;
             }
@@ -417,21 +522,96 @@ public static class Askisi2Art
         {
             float r = Range(random, 1.5f, 3.5f);
             g.Ellipse(Range(random, 0, GROUND_W), Range(random, 4, top - 82), r, r,
-                      Hex(i % 2 == 0 ? "4A5278" : "0C0F22", 0.8f));
+                      Hex(i % 2 == 0 ? colors.grainLight : colors.grainDark, 0.8f));
         }
         for (int i = 0; i < 4; i++)
-            g.RoundRect(i * 256f + 40, 134, 130, 14, 6, Hex("D9B45A"));
+            g.RoundRect(i * 256f + 40, 134, 130, 14, 6, Hex(colors.line));
 
-        // Πεζοδρόμιο και κράσπεδο με αρμούς
-        g.Rect(0, top - 74, GROUND_W, 42, Hex("56618C"));
-        g.Rect(0, top - 32, GROUND_W, 32, Hex("8793BC"));
-        g.Rect(0, top - 5, GROUND_W, 5, Hex("B9C3E4"));
-        g.Rect(0, top - 80, GROUND_W, 6, Hex("0C0F22"));
+        // Κράσπεδο με αρμούς
+        g.Rect(0, top - 74, GROUND_W, 42, Hex(colors.curb));
+        g.Rect(0, top - 32, GROUND_W, 32, Hex(colors.curbLight));
+        g.Rect(0, top - 5, GROUND_W, 5, Hex(colors.curbEdge));
+        g.Rect(0, top - 80, GROUND_W, 6, Hex(colors.grainDark));
         for (int i = 0; i < 8; i++)
         {
-            g.Rect(i * 128f, top - 74, 5, 42, Hex("343D66"));
-            g.Rect(i * 128f + 64, top - 30, 4, 25, Hex("6A769F"));
+            g.Rect(i * 128f, top - 74, 5, 42, Hex(colors.curbJoint));
+            g.Rect(i * 128f + 64, top - 30, 4, 25, Hex(colors.lightJoint));
         }
-        Save(g, "L2_Ground");
+        Save(g, name);
+    }
+
+    /// <summary>Πλάκες πεζοδρομίου: οι λοξοί αρμοί δείχνουν το βάθος και συναντούν τους αρμούς του κράσπεδου.</summary>
+    static void StoneTop(string name, StoneColors c)
+    {
+        const float lean = 38f;
+        var g = new Canvas(GROUND_W, TOP_H);
+        var random = new System.Random(77);
+        float back = TOP_H - 8;
+
+        for (int y = 0; y < back; y++)
+            for (int x = 0; x < GROUND_W; x++)
+                g.pixels[y * GROUND_W + x] = Gradient(y / back, (0f, c.topNear), (1f, c.topFar));
+
+        for (int i = 0; i < 130; i++)
+            g.Rect(Range(random, 0, GROUND_W), Range(random, 0, back - 3), Range(random, 3, 10), 2,
+                   i % 2 == 0 ? new Color(1f, 1f, 1f, 0.1f) : new Color(0f, 0f, 0f, 0.12f));
+
+        g.Rect(0, back * 0.58f, GROUND_W, 2.5f, Hex(c.topJoint));
+        for (int i = 0; i < 8; i++)
+        {
+            float x = i * 128f + 66f;
+            g.Fill(x - 3, 0, x + lean + 3, back, (px, py) => Mathf.Abs(px - x - lean * py / back) < 1.4f, (a, b) => Hex(c.topJoint));
+        }
+        Save(g, name);
+    }
+
+    // Χαλίκια γύρω από τη βάση των εμποδίων της πόλης, μεγαλύτερα προς τις άκρες.
+    static void PebbleTuft(string name, float width, int seed, StoneColors c)
+    {
+        var g = new Canvas(Mathf.RoundToInt(width * 220f), 90);
+        var random = new System.Random(seed);
+        int count = Mathf.RoundToInt(width * 13f);
+        for (int i = 0; i < count; i++)
+        {
+            float u = Range(random, 0f, 1f), r = 3f + Range(random, 0f, 8f) * (0.4f + Mathf.Abs(u - 0.5f) * 1.6f);
+            float x = g.w * (0.07f + 0.86f * u), y = 8f + Range(random, 0f, 7f);
+            g.Fill(x - r, y, x + r, y + r, (px, py) => py >= y && py <= y + r && Mathf.Abs(px - x) < r * (1f - 0.5f * (py - y) / r),
+                   (a, b) => Hex(c.pebbles[i % 3]));
+        }
+        Save(g, name);
+    }
+
+    // Θόρυβος Perlin που ενώνει στις δύο άκρες της εικόνας, ώστε να μη φαίνεται ραφή στην επανάληψη.
+    static float Noise(float x, float y, float scale)
+    {
+        float t = x / GROUND_W;
+        return Mathf.Lerp(Mathf.PerlinNoise(x * scale, y * scale), Mathf.PerlinNoise((x - GROUND_W) * scale, y * scale), t * t * t);
+    }
+
+    // Πίστες 3 και 4: τα φόντα είναι έτοιμες εικόνες (Assets/ThirdParty/Backgrounds), εδώ φτιάχνεται
+    // μόνο το έδαφος, σε χρώματα που ταιριάζουν μαζί τους.
+
+    public static void CreateDusk()
+    {
+        CreateGrassGround("L3", new GrassColors
+        {
+            soilLow = "2E1D17", soilMid = "4C3027", soilHigh = "6E4837", soilLine = "24140F",
+            stone = "7A5342", stoneLight = "9A6E57", stoneDark = "24140F",
+            grass = "717B36", grassLight = "919C48", grassEdge = "BBC36A", blade = "A0AA54",
+            petals = new[] { "EEDDB0", "DDB0B8" }, petalCount = 6,
+            topFar = "566030", topNear = "919C48", topBlades = new[] { "4C562A", "7E8A3E", "B4BC64" },
+            tuftSoil = "4A2F22", tuft = new[] { "5C672E", "7F8B3D", "A6AF56", "6B7636" },
+        });
+    }
+
+    public static void CreateOldTown()
+    {
+        CreateStoneGround("L4", new StoneColors
+        {
+            roadLow = "1B1E1E", roadHigh = "3A3F3E", grainLight = "595F5C", grainDark = "141716", line = "C9B27A",
+            curb = "77756C", curbLight = "A5A399", curbEdge = "CFCCC0", curbJoint = "4B4A43", lightJoint = "86847A",
+            topFar = "7A7970", topNear = "ACA99D", topJoint = "5E5D55",
+            pebbles = new[] { "66655D", "8F8D82", "BBB8AB" },
+        });
     }
 }

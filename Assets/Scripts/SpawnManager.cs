@@ -1,16 +1,24 @@
 using UnityEngine;
 
+/// <summary>Μια ομάδα εμποδίων που διαλέγει ο παίκτης από το μενού παύσης.</summary>
+[System.Serializable]
+public class ObstacleSet
+{
+    public string title;
+    public GameObject[] prefabs;
+}
+
 /// <summary>
 /// Δημιουργεί εμπόδια, πλατφόρμες, εχθρούς και νομίσματα στα δεξιά της οθόνης (ερωτήματα 3, 5, 6, 7).
 /// Όπως στο Εργαστήριο 5-6: InvokeRepeating για τη δημιουργία, Instantiate των prefabs και
-/// ρύθμιση της ταχύτητας του MoveLeft κάθε νέου αντικειμένου ανάλογα με τη δυσκολία.
+/// ταχύτητα των αντικειμένων (MoveLeft) ανάλογα με τη δυσκολία.
 /// Ένα αντικείμενο τη φορά, ώστε να μην επικαλύπτονται (π.χ. εμπόδιο κάτω από πλατφόρμα).
 /// Μετά από levelDuration δευτερόλεπτα σταματά και στέλνει τη σημαία τερματισμού.
 /// </summary>
 public class SpawnManager : MonoBehaviour
 {
     [Header("Prefabs")]
-    public GameObject[] obstaclePrefabs;
+    public ObstacleSet[] obstacleSets;
     public GameObject[] platformPrefabs;
     public GameObject[] enemyPrefabs;
     public GameObject coinPrefab;
@@ -47,9 +55,21 @@ public class SpawnManager : MonoBehaviour
         }
     }
 
+    // Η επιλογή αποθηκεύεται στα PlayerPrefs, ώστε να ισχύει και στις επόμενες πίστες.
+    const string SET_KEY = "ObstacleSet";
+
+    public string ObstacleSetTitle => obstacleSets[setIndex].title;
+
     GameManager gameManager;
+    int setIndex;
     float elapsed;
     bool finishSpawned;
+
+    // Awake και όχι Start: το PauseMenu διαβάζει τον τίτλο του σετ στο δικό του Start.
+    void Awake()
+    {
+        setIndex = Mathf.Clamp(PlayerPrefs.GetInt(SET_KEY, 0), 0, obstacleSets.Length - 1);
+    }
 
     void Start()
     {
@@ -93,9 +113,20 @@ public class SpawnManager : MonoBehaviour
         else SpawnGroundCoins();
     }
 
+    /// <summary>
+    /// Επόμενο σετ εμποδίων, κυκλικά. Ισχύει για όσα εμπόδια εμφανιστούν από εδώ και πέρα.
+    /// </summary>
+    public void NextObstacleSet()
+    {
+        setIndex = (setIndex + 1) % obstacleSets.Length;
+        PlayerPrefs.SetInt(SET_KEY, setIndex);
+        PlayerPrefs.Save();
+    }
+
     void SpawnObstacle()
     {
-        GameObject prefab = obstaclePrefabs[Random.Range(0, obstaclePrefabs.Length)];
+        GameObject[] prefabs = obstacleSets[setIndex].prefabs;
+        GameObject prefab = prefabs[Random.Range(0, prefabs.Length)];
         Spawn(prefab, new Vector3(SpawnX, 0f, 0f));
     }
 
@@ -148,11 +179,14 @@ public class SpawnManager : MonoBehaviour
         Spawn(finishPrefab, new Vector3(SpawnX, 0f, 0f));
     }
 
-    /// <summary>Instantiate και ρύθμιση της ταχύτητας του MoveLeft του νέου αντικειμένου.</summary>
+    /// <summary>
+    /// Instantiate. Το MoveLeft παίρνει από εδώ την τρέχουσα ταχύτητα, ίδια με του εδάφους, ώστε τα
+    /// αντικείμενα να μη γλιστρούν πάνω του όταν ανεβαίνει η δυσκολία.
+    /// </summary>
     void Spawn(GameObject prefab, Vector3 position)
     {
         GameObject obj = Instantiate(prefab, position, prefab.transform.rotation);
         MoveLeft moveLeft = obj.GetComponent<MoveLeft>();
-        if (moveLeft != null) moveLeft.speed = CurrentSpeed();
+        if (moveLeft != null) moveLeft.spawner = this;
     }
 }

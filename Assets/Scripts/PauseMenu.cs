@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -20,9 +21,14 @@ public class PauseMenu : MonoBehaviour
     public Button infoIcon;
     public Button resumeButton;
     public Button restartButton;
+    public Button obstaclesButton;
+    public TextMeshProUGUI obstaclesLabel;
     public Button infoButton;
     public Button quitButton;
     public Button closeInfoButton;
+
+    [Header("Επιλογή εμποδίων")]
+    public SpawnManager spawner;
 
     GameManager gameManager;
     float previousTimeScale = 1f;    // η τιμή πριν ανοίξει παράθυρο (0 μετά τον τερματισμό)
@@ -49,9 +55,11 @@ public class PauseMenu : MonoBehaviour
         infoIcon.onClick.AddListener(OpenInfoFromIcon);
         resumeButton.onClick.AddListener(Resume);
         restartButton.onClick.AddListener(Restart);
+        obstaclesButton.onClick.AddListener(ChangeObstacles);
         infoButton.onClick.AddListener(OpenInfoFromPause);
         quitButton.onClick.AddListener(Quit);
         closeInfoButton.onClick.AddListener(CloseInfo);
+        ShowObstacles();
     }
 
     void Update()
@@ -83,6 +91,18 @@ public class PauseMenu : MonoBehaviour
     {
         pausePanel.SetActive(false);
         Unfreeze();
+    }
+
+    // Κάθε πάτημα πηγαίνει στο επόμενο σετ. Το μενού μένει ανοιχτό.
+    void ChangeObstacles()
+    {
+        spawner.NextObstacleSet();
+        ShowObstacles();
+    }
+
+    void ShowObstacles()
+    {
+        obstaclesLabel.text = "Εμπόδια: " + spawner.ObstacleSetTitle;
     }
 
     void OpenInfoFromIcon()
