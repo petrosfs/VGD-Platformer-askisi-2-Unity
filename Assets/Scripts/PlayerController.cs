@@ -5,6 +5,7 @@ using UnityEngine;
 /// Τρέχει επί τόπου (animation Run) ενώ ο κόσμος κινείται προς αυτόν.
 /// - Άλμα με Space: στιγμιαία δύναμη AddForce(ForceMode.Impulse) και trigger "Jump_trig" στον Animator.
 /// - Έδαφος και πλατφόρμες έχουν tag "Ground". Πατάει πάνω τους μόνο όταν η επαφή είναι από πάνω.
+/// - Αν τον βρει η μπροστινή πλευρά πλατφόρμας στον αέρα, ανεβαίνει πάνω της ή πέφτει από κάτω της.
 /// - Εμπόδιο (tag "Obstacle"): θάνατος με animation μέσω Animator και ήχο σύγκρουσης.
 /// - Εχθρός (tag "Enemy"): χάνει μία ζωή· με την τρίτη επαφή θάνατος και Game Over.
 /// - Νόμισμα (tag "Coin") και σημαία τερματισμού (tag "Finish").
@@ -32,7 +33,24 @@ public class PlayerController : MonoBehaviour
     [Tooltip("Δευτερόλεπτα μετά από χτύπημα εχθρού όπου ο παίκτης δεν χάνει άλλη ζωή.")]
     public float invulnerableTime = 1.2f;
 
+    [Header("Μπροστινή πλευρά πλατφόρμας")]
+    [Tooltip("Αν τα πόδια είναι έως τόσο κάτω από την πάνω πλευρά, ο παίκτης ανεβαίνει στην πλατφόρμα.")]
+    public float stepHeight = 0.5f;
+    public float climbSpeed = 10f;
+    [Tooltip("Ταχύτητα πτώσης όταν χτυπήσει πιο χαμηλά, ώστε να περάσει γρήγορα από κάτω.")]
+    public float dropSpeed = 18f;
+    [Tooltip("Ταχύτητα επιστροφής στην αρχική θέση, αφού τον έσπρωξε πίσω η πλατφόρμα.")]
+    public float returnSpeed = 4f;
+
+    const float TOLERANCE = 0.05f;    // μικρότερη επικάλυψη από αυτήν δεν μετράει ως χτύπημα
+
+    static readonly Collider[] nearby = new Collider[8];
+
     Rigidbody playerRb;
+    CapsuleCollider body;
+    float homeX;              // η σταθερή θέση του παίκτη στον άξονα X
+    BoxCollider blocker;      // η πλατφόρμα που τον σπρώχνει αυτή τη στιγμή (αλλιώς null)
+    bool climbing;            // true: ανεβαίνει στην πλατφόρμα, false: πέφτει από κάτω της
     Animator playerAnim;
     AudioSource playerAudio;
     GameManager gameManager;
@@ -41,6 +59,8 @@ public class PlayerController : MonoBehaviour
     void Start()
     {
         playerRb = GetComponent<Rigidbody>();
+        body = GetComponent<CapsuleCollider>();
+        homeX = transform.position.x;
         playerAudio = GetComponent<AudioSource>();
         playerAnim = GetComponentInChildren<Animator>();   // το Animator είναι στο μοντέλο (παιδί)
         gameManager = FindObjectOfType<GameManager>();
@@ -68,6 +88,154 @@ public class PlayerController : MonoBehaviour
         playerAnim.SetTrigger("Jump_trig");
         playerAudio.PlayOneShot(jumpSound, 0.8f);
     }
+
+    // Πλατφόρμες. Ο παίκτης έχει παγωμένο τον άξονα X και η πλατφόρμα κινείται με Translate, οπότε η φυσική
+    // δεν μπορεί να τον σπρώξει πίσω: χωρίς τον παρακάτω κώδικα η πλατφόρμα θα περνούσε από μέσα του.
+
+    void FixedUpdate()
+    {
+        if (blocker != null) MoveAlongFront();
+        if (blocker != null) return;
+
+        StopAtPlatform();
+        ReturnHome();
+    }
+
+    // LateUpdate: οι πλατφόρμες έχουν ήδη κινηθεί (Update), άρα διορθώνουμε πριν σχεδιαστεί το καρέ.
+    void LateUpdate()
+    {
+        if (blocker == null) CheckFront();
+        if (blocker == null) return;
+
+        // Όσο τον σπρώχνει, η κάψουλα ακουμπά ακριβώς στην μπροστινή πλευρά.
+        Vector3 position = transform.position;
+        position.x = Mathf.Min(position.x, Front(blocker) - body.radius);
+        transform.position = position;
+    }
+
+    /// <summary>Ελέγχει αν η μπροστινή πλευρά πλατφόρμας βρήκε τον παίκτη και αποφασίζει: πάνω ή κάτω.</summary>
+    void CheckFront()
+    {
+        BoxCollider platform = NearbyPlatform();
+        if (platform == null) return;
+
+        // Το transform δείχνει τη θέση που σχεδιάζεται (interpolation) και το Rigidbody τη θέση της φυσικής.
+        float feet = Mathf.Min(transform.position.y, playerRb.position.y);
+        float head = Mathf.Max(transform.position.y, playerRb.position.y) + body.height;
+        float x = transform.position.x;
+
+        if (feet > Top(platform) - TOLERANCE || head < Bottom(platform) + TOLERANCE) return;
+        if (Front(platform) > x + body.radius || Back(platform) < x) return;
+
+        blocker = platform;
+        FreezeX(true);
+        climbing = playerRb.position.y > Top(platform) - stepHeight;
+
+        // Χωρίς interpolation όσο τον μετακινούμε εμείς, αλλιώς η θέση του θα έμενε ένα βήμα πίσω.
+        playerRb.interpolation = RigidbodyInterpolation.None;
+        transform.position = new Vector3(x, playerRb.position.y, transform.position.z);
+        playerRb.velocity = Vector3.zero;
+    }
+
+    /// <summary>Ανεβαίνει ή κατεβαίνει μπροστά από την πλατφόρμα, μέχρι να βρεθεί πάνω ή κάτω από αυτήν.</summary>
+    void MoveAlongFront()
+    {
+        float feet = playerRb.position.y;
+        float target = climbing ? Top(blocker) : Bottom(blocker) - body.height;
+
+        if (climbing ? feet > target - 0.01f : feet < target + 0.01f)
+        {
+            playerRb.velocity = Vector3.zero;
+            playerRb.interpolation = RigidbodyInterpolation.Interpolate;
+            blocker = null;
+            return;
+        }
+
+        // Στο τελευταίο βήμα σταματά ακριβώς στο ύψος που θέλουμε.
+        float speed = climbing ? climbSpeed : dropSpeed;
+        SetNextHeight(Mathf.MoveTowards(feet, target, speed * Time.fixedDeltaTime));
+    }
+
+    /// <summary>
+    /// Επιστροφή στην αρχική θέση, αφού τον έσπρωξε πίσω μια πλατφόρμα. Ο άξονας X ξεπαγώνει μόνο
+    /// για όσο διαρκεί.
+    /// </summary>
+    void ReturnHome()
+    {
+        float distance = homeX - playerRb.position.x;
+        if (distance <= 0f || !gameManager.IsRunning)
+        {
+            FreezeX(true);
+            return;
+        }
+
+        // Τα τελευταία εκατοστά με το χέρι, γιατί η τριβή σταματά την πολύ αργή κίνηση.
+        if (distance < 0.02f)
+        {
+            FreezeX(true);
+            transform.position = new Vector3(homeX, playerRb.position.y, transform.position.z);
+            return;
+        }
+
+        FreezeX(false);
+        Vector3 velocity = playerRb.velocity;
+        velocity.x = Mathf.Min(returnSpeed, distance / Time.fixedDeltaTime);
+        playerRb.velocity = velocity;
+    }
+
+    void FreezeX(bool freeze)
+    {
+        RigidbodyConstraints constraints = RigidbodyConstraints.FreezePositionZ | RigidbodyConstraints.FreezeRotation;
+        if (freeze) constraints |= RigidbodyConstraints.FreezePositionX;
+        if (playerRb.constraints != constraints) playerRb.constraints = constraints;
+    }
+
+    /// <summary>
+    /// Σταματά τον παίκτη ακριβώς στην πάνω ή στην κάτω πλευρά της πλατφόρμας. Με μεγάλη ταχύτητα θα έμπαινε
+    /// πρώτα λίγο μέσα και η φυσική θα τον έβγαζε στο επόμενο βήμα.
+    /// </summary>
+    void StopAtPlatform()
+    {
+        BoxCollider platform = NearbyPlatform();
+        if (platform == null) return;
+
+        float x = playerRb.position.x;
+        if (Front(platform) > x + body.radius + 0.01f || Back(platform) <= x) return;
+
+        float feet = playerRb.position.y;
+        float next = feet + (playerRb.velocity.y + Physics.gravity.y * Time.fixedDeltaTime) * Time.fixedDeltaTime;
+        float top = Top(platform);
+        float under = Bottom(platform) - body.height;    // ύψος ποδιών όταν το κεφάλι ακουμπά από κάτω
+
+        if (feet > top - TOLERANCE && next < top) SetNextHeight(top);
+        else if (feet < under + TOLERANCE && next > under) SetNextHeight(under);
+    }
+
+    /// <summary>Δίνει την κάθετη ταχύτητα που φέρνει τα πόδια στο ύψος y στο επόμενο βήμα της φυσικής.</summary>
+    void SetNextHeight(float y)
+    {
+        float speed = (y - playerRb.position.y) / Time.fixedDeltaTime;
+        playerRb.velocity = Vector3.up * (speed - Physics.gravity.y * Time.fixedDeltaTime);
+    }
+
+    /// <summary>Η πλατφόρμα κοντά στον παίκτη ή null. Το έδαφος δεν μετράει, γιατί δεν έχει Rigidbody.</summary>
+    BoxCollider NearbyPlatform()
+    {
+        // Περιθώριο 1 γύρω από τον παίκτη: η φυσική βλέπει την πλατφόρμα στη θέση του προηγούμενου βήματος.
+        Vector3 halfSize = new Vector3(body.radius + 1f, body.height / 2f + 1f, 0.5f);
+        int count = Physics.OverlapBoxNonAlloc(playerRb.position + body.center, halfSize, nearby, Quaternion.identity,
+                                               Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+            if (nearby[i].CompareTag("Ground") && nearby[i].attachedRigidbody != null)
+                return nearby[i] as BoxCollider;
+        return null;
+    }
+
+    // Οι πλευρές της πλατφόρμας από τον Box Collider της (ο κόσμος κινείται προς τα αριστερά, άρα μπροστά = αριστερά).
+    static float Front(BoxCollider box) => box.transform.position.x + box.center.x - box.size.x / 2f;
+    static float Back(BoxCollider box) => box.transform.position.x + box.center.x + box.size.x / 2f;
+    static float Top(BoxCollider box) => box.transform.position.y + box.center.y + box.size.y / 2f;
+    static float Bottom(BoxCollider box) => box.transform.position.y + box.center.y - box.size.y / 2f;
 
     void OnCollisionEnter(Collision collision)
     {
