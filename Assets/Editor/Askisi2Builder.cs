@@ -1158,6 +1158,7 @@ public static class Askisi2Builder
         Icon(coins, "CoinIcon", TEX + "UI_Coin.png");
         manager.coinsText = MakeText(coins, "CoinsText", new Vector2(0f, 0.5f), new Vector2(84f, 0f), new Vector2(290f, 70f),
                                  40, TextAlignmentOptions.MidlineLeft, "Νομίσματα: 0");
+        CreateFpsCounter(root, round, panel);
 
         RectTransform lives = Box(root, "LivesPanel", round, panel, new Vector2(1f, 1f), new Vector2(-24f, -18f), new Vector2(260f, 78f));
         Icon(lives, "HeartIcon", TEX + "UI_Heart.png");
@@ -1199,6 +1200,16 @@ public static class Askisi2Builder
         manager.endText.fontStyle = FontStyles.Bold;
 
         CreateMenus(manager, root, round, panel);
+    }
+
+    // Μετρητής FPS κάτω από τα νομίσματα, στο ίδιο ύψος με το εικονίδιο «i»
+    static void CreateFpsCounter(Transform root, Sprite round, Color panel)
+    {
+        RectTransform box = Box(root, "FpsPanel", round, panel, new Vector2(0f, 1f), new Vector2(24f, -108f), new Vector2(176f, 54f));
+        box.GetComponent<Image>().pixelsPerUnitMultiplier = 1.4f;    // μικρότερες γωνίες, γιατί το πλαίσιο είναι χαμηλό
+        var counter = box.gameObject.AddComponent<FpsCounter>();
+        counter.fpsText = MakeText(box, "FpsText", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(170f, 50f),
+                                   30, TextAlignmentOptions.Center, "FPS: --");
     }
 
     // Μενού παύσης και πληροφορίες. Μπαίνουν τελευταία στον Canvas, ώστε να σχεδιάζονται πάνω από όλα.

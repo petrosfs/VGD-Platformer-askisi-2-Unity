@@ -22,6 +22,8 @@
 Το εικονίδιο **i** πάνω δεξιά ανοίγει τους κανόνες του παιχνιδιού. Στα μενού δουλεύουν το ποντίκι και τα
 βελάκια με Enter ή Space.
 
+Κάτω από τα νομίσματα φαίνονται τα FPS (μέσος όρος ανά μισό δευτερόλεπτο).
+
 ## Πίστες
 | Σκηνή | Τίτλος | Φόντο | Αρχική ταχύτητα | Διάρκεια |
 |---|---|---|---|---|
@@ -43,7 +45,7 @@
 | Τύπου Mario | σωλήνας, κύβος με καρφιά, κανόνι, μπάλα με καρφιά | σωλήνας, βόμβα, κύβος με καρφιά, κανόνι |
 
 ## Δομή
-- `Assets/Scripts` — λογική παιχνιδιού: `PlayerController`, `GameManager`, `SpawnManager`, `MoveLeft`, `RepeatBackground`, `Enemy`, `Coin`, `BlobShadow`, `GroundScroll`, `PauseMenu`.
+- `Assets/Scripts` — λογική παιχνιδιού: `PlayerController`, `GameManager`, `SpawnManager`, `MoveLeft`, `RepeatBackground`, `Enemy`, `Coin`, `BlobShadow`, `GroundScroll`, `PauseMenu`, `FpsCounter`.
 - `Assets/Editor/Askisi2Builder.cs` — φτιάχνει prefabs, Animator Controllers και σκηνές· το `Askisi2Obstacles.cs` τα εμπόδια και το `Askisi2Art.cs` τις εικόνες.
 - `Assets/Game` — prefabs, υλικά, meshes, εικόνες και Animator Controllers που παράγει το builder.
 - `Assets/ThirdParty` — μοντέλα, εικόνες και ήχοι CC0 (βλ. `CREDITS.md`).
