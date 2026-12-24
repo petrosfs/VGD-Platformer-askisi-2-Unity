@@ -8,6 +8,19 @@ public class ObstacleSet
     public GameObject[] prefabs;
 }
 
+/// <summary>Ένα επίπεδο δυσκολίας που διαλέγει ο παίκτης από τις ρυθμίσεις.</summary>
+[System.Serializable]
+public class Difficulty
+{
+    public string title;
+    public float speedBonus;            // προστίθεται στην αρχική ταχύτητα της πίστας
+    public float maxSpeed;
+    public int obstaclesPerLevelUp;     // κάθε πόσα εμπόδια ανεβαίνει η ταχύτητα
+    public float spawnInterval;         // δευτερόλεπτα ανάμεσα σε δύο αντικείμενα
+    public int obstacleChance;          // πόσα στα 10 αντικείμενα είναι εμπόδια
+    public int coinChance;              // πόσα στα 10 είναι σειρές νομισμάτων στο έδαφος
+}
+
 /// <summary>
 /// Δημιουργεί εμπόδια, πλατφόρμες, εχθρούς και νομίσματα στα δεξιά της οθόνης (ερωτήματα 3, 5, 6, 7).
 /// Όπως στο Εργαστήριο 5-6: InvokeRepeating για τη δημιουργία, Instantiate των prefabs και
@@ -26,15 +39,21 @@ public class SpawnManager : MonoBehaviour
 
     [Header("Χρονισμός")]
     public float startDelay = 1.5f;
-    public float spawnInterval = 1.7f;
     [Tooltip("Διάρκεια της πίστας σε δευτερόλεπτα· μετά εμφανίζεται η σημαία τερματισμού.")]
     public float levelDuration = 50f;
 
     [Header("Ταχύτητα και δυσκολία (Εργαστήριο 6)")]
     public float baseSpeed = 7f;
     public float speedStep = 0.6f;
-    public int obstaclesPerLevelUp = 4;
-    public float maxSpeed = 11f;
+    public Difficulty[] difficulties =
+    {
+        new Difficulty { title = "Εύκολο", speedBonus = 0f, maxSpeed = 11f, obstaclesPerLevelUp = 4,
+                         spawnInterval = 1.7f, obstacleChance = 3, coinChance = 2 },
+        new Difficulty { title = "Κανονικό", speedBonus = 1f, maxSpeed = 13f, obstaclesPerLevelUp = 3,
+                         spawnInterval = 1.6f, obstacleChance = 4, coinChance = 2 },
+        new Difficulty { title = "Δύσκολο", speedBonus = 2f, maxSpeed = 15f, obstaclesPerLevelUp = 2,
+                         spawnInterval = 1.45f, obstacleChance = 5, coinChance = 1 },
+    };
 
     [Header("Θέσεις")]
     public float spawnX = 14f;
@@ -55,26 +74,48 @@ public class SpawnManager : MonoBehaviour
         }
     }
 
-    // Η επιλογή αποθηκεύεται στα PlayerPrefs, ώστε να ισχύει και στις επόμενες πίστες.
+    // Οι επιλογές αποθηκεύονται στα PlayerPrefs, ώστε να ισχύουν και στις επόμενες πίστες.
     const string SET_KEY = "ObstacleSet";
+    const string DIFFICULTY_KEY = "Difficulty";
+    const int DEFAULT_DIFFICULTY = 1;    // Κανονικό
 
     public string ObstacleSetTitle => obstacleSets[setIndex].title;
+    public string DifficultyTitle => Current.title;
+
+    Difficulty Current => difficulties[difficultyIndex];
 
     GameManager gameManager;
     int setIndex;
+    int difficultyIndex;
+    float lastSpawnTime;
     float elapsed;
     bool finishSpawned;
 
-    // Awake και όχι Start: το PauseMenu διαβάζει τον τίτλο του σετ στο δικό του Start.
+    // Awake και όχι Start: το PauseMenu και το Speedometer διαβάζουν τις επιλογές και την ταχύτητα
+    // στο δικό τους Start.
     void Awake()
     {
+        gameManager = FindObjectOfType<GameManager>();
         setIndex = Mathf.Clamp(PlayerPrefs.GetInt(SET_KEY, 0), 0, obstacleSets.Length - 1);
+        difficultyIndex = Mathf.Clamp(PlayerPrefs.GetInt(DIFFICULTY_KEY, DEFAULT_DIFFICULTY), 0, difficulties.Length - 1);
     }
 
     void Start()
     {
-        gameManager = FindObjectOfType<GameManager>();
-        InvokeRepeating(nameof(SpawnNext), startDelay, spawnInterval);
+        // Σαν να είχε βγει ήδη ένα αντικείμενο, ώστε το πρώτο να έρθει μετά από startDelay.
+        lastSpawnTime = Time.time + startDelay - Current.spawnInterval;
+        StartSpawning();
+    }
+
+    /// <summary>
+    /// Ξεκινά (ή ξαναρυθμίζει) το InvokeRepeating. Το επόμενο αντικείμενο απέχει πάντα ένα ολόκληρο
+    /// spawnInterval από το προηγούμενο, ώστε μια αλλαγή δυσκολίας να μη βγάζει δύο μαζί.
+    /// </summary>
+    void StartSpawning()
+    {
+        float wait = lastSpawnTime + Current.spawnInterval - Time.time;
+        CancelInvoke(nameof(SpawnNext));
+        InvokeRepeating(nameof(SpawnNext), Mathf.Max(wait, 0.05f), Current.spawnInterval);
     }
 
     void Update()
@@ -88,28 +129,30 @@ public class SpawnManager : MonoBehaviour
         {
             finishSpawned = true;
             CancelInvoke(nameof(SpawnNext));
-            Invoke(nameof(SpawnFinish), spawnInterval);   // κενό διάστημα πριν από τη σημαία
+            Invoke(nameof(SpawnFinish), Current.spawnInterval);   // κενό διάστημα πριν από τη σημαία
         }
     }
 
     /// <summary>
     /// Ταχύτητα με κανόνα, όπως στο Εργαστήριο 6: ανά obstaclesPerLevelUp εμπόδια που περνά
-    /// ο παίκτης, το επίπεδο δυσκολίας ανεβαίνει κατά 1 (ακέραια διαίρεση).
+    /// ο παίκτης, ανεβαίνει κατά ένα speedStep (ακέραια διαίρεση), ως το maxSpeed της δυσκολίας.
     /// </summary>
     public float CurrentSpeed()
     {
-        int difficultyLevel = gameManager.ObstaclesPassed / obstaclesPerLevelUp;
-        return Mathf.Min(baseSpeed + difficultyLevel * speedStep, maxSpeed);
+        int steps = gameManager.ObstaclesPassed / Current.obstaclesPerLevelUp;
+        return Mathf.Min(baseSpeed + Current.speedBonus + steps * speedStep, Current.maxSpeed);
     }
 
     void SpawnNext()
     {
         if (!gameManager.IsRunning) return;
+        lastSpawnTime = Time.time;
 
+        // Στα 10: obstacleChance εμπόδια, 1 εχθρός, coinChance νομίσματα και τα υπόλοιπα πλατφόρμες.
         int choice = Random.Range(0, 10);
-        if (choice < 3) SpawnObstacle();
-        else if (choice < 4) SpawnGroundEnemy();
-        else if (choice < 8) SpawnPlatform();
+        if (choice < Current.obstacleChance) SpawnObstacle();
+        else if (choice < Current.obstacleChance + 1) SpawnGroundEnemy();
+        else if (choice < 10 - Current.coinChance) SpawnPlatform();
         else SpawnGroundCoins();
     }
 
@@ -121,6 +164,18 @@ public class SpawnManager : MonoBehaviour
         setIndex = (setIndex + 1) % obstacleSets.Length;
         PlayerPrefs.SetInt(SET_KEY, setIndex);
         PlayerPrefs.Save();
+    }
+
+    /// <summary>
+    /// Επόμενο επίπεδο δυσκολίας, κυκλικά. Ισχύει αμέσως. Αν έχει τελειώσει η δημιουργία αντικειμένων
+    /// και έρχεται η σημαία, αλλάζει μόνο η ταχύτητα.
+    /// </summary>
+    public void NextDifficulty()
+    {
+        difficultyIndex = (difficultyIndex + 1) % difficulties.Length;
+        PlayerPrefs.SetInt(DIFFICULTY_KEY, difficultyIndex);
+        PlayerPrefs.Save();
+        if (!finishSpawned) StartSpawning();
     }
 
     void SpawnObstacle()

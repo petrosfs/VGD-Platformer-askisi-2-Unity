@@ -5,8 +5,8 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// Μενού παύσης (Esc) και παράθυρο πληροφοριών (εικονίδιο «i»).
-/// Όσο είναι ανοιχτό κάποιο από τα δύο:
+/// Μενού παύσης (Esc), ρυθμίσεις (μέσα από την παύση) και παράθυρο πληροφοριών (εικονίδιο «i»).
+/// Όσο είναι ανοιχτό κάποιο από αυτά:
 /// - Time.timeScale = 0: σταματούν κίνηση, φυσική, animations και το InvokeRepeating του SpawnManager.
 /// - AudioListener.pause = true: σταματούν η μουσική και τα εφέ και συνεχίζουν από το ίδιο σημείο.
 /// </summary>
@@ -15,6 +15,7 @@ public class PauseMenu : MonoBehaviour
     [Header("Παράθυρα")]
     public GameObject shade;          // σκούρο φόντο που δεν αφήνει τα κλικ να περάσουν πίσω
     public GameObject pausePanel;
+    public GameObject settingsPanel;
     public GameObject infoPanel;
 
     [Header("Κουμπιά")]
@@ -23,11 +24,15 @@ public class PauseMenu : MonoBehaviour
     public Button restartButton;
     public Button obstaclesButton;
     public TextMeshProUGUI obstaclesLabel;
+    public Button settingsButton;
+    public Button difficultyButton;
+    public TextMeshProUGUI difficultyLabel;
+    public Button backButton;
     public Button infoButton;
     public Button quitButton;
     public Button closeInfoButton;
 
-    [Header("Επιλογή εμποδίων")]
+    [Header("Επιλογή εμποδίων και δυσκολίας")]
     public SpawnManager spawner;
 
     GameManager gameManager;
@@ -35,7 +40,7 @@ public class PauseMenu : MonoBehaviour
     bool infoFromPause;              // από πού άνοιξαν οι πληροφορίες, για να επιστρέψουμε εκεί
     int closedFrame = -1;
 
-    public bool IsOpen => pausePanel.activeSelf || infoPanel.activeSelf;
+    public bool IsOpen => pausePanel.activeSelf || settingsPanel.activeSelf || infoPanel.activeSelf;
 
     /// <summary>
     /// Όσο είναι ανοιχτό παράθυρο, αλλά και στο καρέ που έκλεισε: το Space ή το Enter που πάτησε
@@ -50,16 +55,21 @@ public class PauseMenu : MonoBehaviour
 
         shade.SetActive(false);
         pausePanel.SetActive(false);
+        settingsPanel.SetActive(false);
         infoPanel.SetActive(false);
 
         infoIcon.onClick.AddListener(OpenInfoFromIcon);
         resumeButton.onClick.AddListener(Resume);
         restartButton.onClick.AddListener(Restart);
         obstaclesButton.onClick.AddListener(ChangeObstacles);
+        settingsButton.onClick.AddListener(OpenSettings);
+        difficultyButton.onClick.AddListener(ChangeDifficulty);
+        backButton.onClick.AddListener(CloseSettings);
         infoButton.onClick.AddListener(OpenInfoFromPause);
         quitButton.onClick.AddListener(Quit);
         closeInfoButton.onClick.AddListener(CloseInfo);
         ShowObstacles();
+        ShowDifficulty();
     }
 
     void Update()
@@ -67,6 +77,7 @@ public class PauseMenu : MonoBehaviour
         if (!Input.GetKeyDown(KeyCode.Escape)) return;
 
         if (infoPanel.activeSelf) CloseInfo();
+        else if (settingsPanel.activeSelf) CloseSettings();
         else if (pausePanel.activeSelf) Resume();
         else if (gameManager.IsRunning) Pause();    // μετά το Game Over ή τον τερματισμό δεν έχει παύση
     }
@@ -77,7 +88,15 @@ public class PauseMenu : MonoBehaviour
         // κανένα επιλεγμένο, ενώ σε ανοιχτό παράθυρο υπάρχει πάντα ένα για τον χειρισμό με πλήκτρα.
         GameObject selected = EventSystem.current.currentSelectedGameObject;
         if (!IsOpen && selected != null) Select(null);
-        else if (IsOpen && selected == null) Select(infoPanel.activeSelf ? closeInfoButton : resumeButton);
+        else if (IsOpen && selected == null) Select(FirstButton());
+    }
+
+    /// <summary>Το κουμπί που είναι επιλεγμένο όταν ανοίγει κάθε παράθυρο.</summary>
+    Button FirstButton()
+    {
+        if (infoPanel.activeSelf) return closeInfoButton;
+        if (settingsPanel.activeSelf) return difficultyButton;
+        return resumeButton;
     }
 
     void Pause()
@@ -103,6 +122,32 @@ public class PauseMenu : MonoBehaviour
     void ShowObstacles()
     {
         obstaclesLabel.text = "Εμπόδια: " + spawner.ObstacleSetTitle;
+    }
+
+    void OpenSettings()
+    {
+        pausePanel.SetActive(false);
+        settingsPanel.SetActive(true);
+        Select(difficultyButton);
+    }
+
+    void CloseSettings()
+    {
+        settingsPanel.SetActive(false);
+        pausePanel.SetActive(true);
+        Select(settingsButton);
+    }
+
+    // Κάθε πάτημα πηγαίνει στο επόμενο επίπεδο. Οι ρυθμίσεις μένουν ανοιχτές.
+    void ChangeDifficulty()
+    {
+        spawner.NextDifficulty();
+        ShowDifficulty();
+    }
+
+    void ShowDifficulty()
+    {
+        difficultyLabel.text = "Δυσκολία: " + spawner.DifficultyTitle;
     }
 
     void OpenInfoFromIcon()

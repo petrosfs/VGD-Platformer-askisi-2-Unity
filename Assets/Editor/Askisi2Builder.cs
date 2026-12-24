@@ -1187,10 +1187,11 @@ public static class Askisi2Builder
         manager.messageText.color = new Color(1f, 0.85f, 0.25f);
 
         // Οδηγίες χειρισμού κάτω
-        RectTransform helpBox = Box(root, "ControlsPanel", round, panel, new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(1360f, 58f));
-        TextMeshProUGUI help = MakeText(helpBox, "ControlsText", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1340f, 50f),
+        RectTransform helpBox = Box(root, "ControlsPanel", round, panel, new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(1170f, 58f));
+        TextMeshProUGUI help = MakeText(helpBox, "ControlsText", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1160f, 50f),
                                     30, TextAlignmentOptions.Center, "Space: άλμα    Esc: παύση    R: επανεκκίνηση (μετά το τέλος)    Enter: επόμενη πίστα");
         help.color = new Color(1f, 1f, 1f, 0.95f);
+        CreateSpeedometer(root, round, panel);
 
         // Πάνελ τέλους (Game Over ή τερματισμός), κρυφό στην αρχή
         RectTransform end = Box(root, "EndPanel", round, new Color(0.04f, 0.05f, 0.14f, 0.86f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1100f, 450f));
@@ -1212,7 +1213,28 @@ public static class Askisi2Builder
                                    30, TextAlignmentOptions.Center, "FPS: --");
     }
 
-    // Μενού παύσης και πληροφορίες. Μπαίνουν τελευταία στον Canvas, ώστε να σχεδιάζονται πάνω από όλα.
+    // Κοντέρ κάτω δεξιά, μπροστά από το χώμα: δεν κρύβει ούτε τον διάδρομο ούτε τις οδηγίες χειρισμού.
+    static void CreateSpeedometer(Transform root, Sprite round, Color panel)
+    {
+        Vector2 top = new Vector2(0.5f, 1f);
+        RectTransform box = Box(root, "SpeedPanel", round, panel, new Vector2(1f, 0f), new Vector2(-24f, 16f), new Vector2(216f, 200f));
+        RectTransform dial = Box(box, "Dial", Load<Sprite>(TEX + "UI_Dial.png"), Color.white, top, new Vector2(0f, -12f), new Vector2(188f, 98f));
+
+        // Άξονας περιστροφής της βελόνας: το κέντρο του κύκλου της, πάνω στο κέντρο του ημικυκλίου.
+        RectTransform needle = Box(dial, "Needle", Load<Sprite>(TEX + "UI_Needle.png"), Color.white,
+                                   new Vector2(0.5f, 16f / 208f), Vector2.zero, new Vector2(19f, 75f));
+        needle.pivot = new Vector2(0.5f, 20f / 160f);
+
+        var speedometer = box.gameObject.AddComponent<Speedometer>();
+        speedometer.needle = needle;
+        speedometer.speedText = MakeText(box, "SpeedText", new Vector2(0.5f, 0.5f), new Vector2(0f, -34f), new Vector2(210f, 40f),
+                                         32, TextAlignmentOptions.Center, "0 km/h");
+        speedometer.speedText.fontStyle = FontStyles.Bold;
+        speedometer.difficultyText = MakeText(box, "DifficultyText", new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(210f, 34f),
+                                              26, TextAlignmentOptions.Center, "");
+    }
+
+    // Μενού παύσης, ρυθμίσεις και πληροφορίες. Μπαίνουν τελευταία στον Canvas, ώστε να σχεδιάζονται πάνω από όλα.
     static void CreateMenus(GameManager manager, Transform root, Sprite round, Color panel)
     {
         // Χωρίς EventSystem τα κουμπιά δεν δέχονται ούτε ποντίκι ούτε πληκτρολόγιο.
@@ -1238,7 +1260,7 @@ public static class Askisi2Builder
         Color window = new Color(panel.r * 0.5f, panel.g * 0.5f, panel.b * 0.5f, 0.97f);
         Vector2 center = new Vector2(0.5f, 0.5f), top = new Vector2(0.5f, 1f), bottom = new Vector2(0.5f, 0f);
 
-        RectTransform pause = Box(root, "PausePanel", round, window, center, Vector2.zero, new Vector2(640f, 702f));
+        RectTransform pause = Box(root, "PausePanel", round, window, center, Vector2.zero, new Vector2(640f, 804f));
         menu.pausePanel = pause.gameObject;
         MakeText(pause, "Title", top, new Vector2(0f, -30f), new Vector2(600f, 100f), 72, TextAlignmentOptions.Center, "ΠΑΥΣΗ")
             .fontStyle = FontStyles.Bold;
@@ -1247,10 +1269,19 @@ public static class Askisi2Builder
         menu.restartButton = MakeButton(pause, "RestartButton", round, top, new Vector2(0f, -262f), size, "Επανεκκίνηση πίστας", 40);
         menu.obstaclesButton = MakeButton(pause, "ObstaclesButton", round, top, new Vector2(0f, -364f), size, "Εμπόδια", 40);
         menu.obstaclesLabel = menu.obstaclesButton.GetComponentInChildren<TextMeshProUGUI>();
-        menu.infoButton = MakeButton(pause, "InfoButton", round, top, new Vector2(0f, -466f), size, "Πληροφορίες", 40);
-        menu.quitButton = MakeButton(pause, "QuitButton", round, top, new Vector2(0f, -568f), size, "Έξοδος", 40);
+        menu.settingsButton = MakeButton(pause, "SettingsButton", round, top, new Vector2(0f, -466f), size, "Ρυθμίσεις", 40);
+        menu.infoButton = MakeButton(pause, "InfoButton", round, top, new Vector2(0f, -568f), size, "Πληροφορίες", 40);
+        menu.quitButton = MakeButton(pause, "QuitButton", round, top, new Vector2(0f, -670f), size, "Έξοδος", 40);
 
-        RectTransform info = Box(root, "InfoPanel", round, window, center, Vector2.zero, new Vector2(1640f, 920f));
+        RectTransform settings = Box(root, "SettingsPanel", round, window, center, Vector2.zero, new Vector2(640f, 396f));
+        menu.settingsPanel = settings.gameObject;
+        MakeText(settings, "Title", top, new Vector2(0f, -30f), new Vector2(600f, 100f), 72, TextAlignmentOptions.Center, "ΡΥΘΜΙΣΕΙΣ")
+            .fontStyle = FontStyles.Bold;
+        menu.difficultyButton = MakeButton(settings, "DifficultyButton", round, top, new Vector2(0f, -160f), size, "Δυσκολία", 40);
+        menu.difficultyLabel = menu.difficultyButton.GetComponentInChildren<TextMeshProUGUI>();
+        menu.backButton = MakeButton(settings, "BackButton", round, top, new Vector2(0f, -262f), size, "Πίσω", 40);
+
+        RectTransform info = Box(root, "InfoPanel", round, window, center, Vector2.zero, new Vector2(1640f, 1000f));
         menu.infoPanel = info.gameObject;
         MakeText(info, "Title", top, new Vector2(0f, -24f), new Vector2(1500f, 80f), 56, TextAlignmentOptions.Center,
                  "Πληροφορίες και κανόνες").fontStyle = FontStyles.Bold;
@@ -1261,6 +1292,7 @@ public static class Askisi2Builder
 
         shade.gameObject.SetActive(false);
         pause.gameObject.SetActive(false);
+        settings.gameObject.SetActive(false);
         info.gameObject.SetActive(false);
     }
 
@@ -1288,7 +1320,7 @@ public static class Askisi2Builder
 
     static void Column(Transform parent, string name, Vector2 position, string text)
     {
-        TextMeshProUGUI column = MakeText(parent, name, new Vector2(0f, 1f), position, new Vector2(750f, 660f),
+        TextMeshProUGUI column = MakeText(parent, name, new Vector2(0f, 1f), position, new Vector2(750f, 740f),
                                           28, TextAlignmentOptions.TopLeft, text);
         column.paragraphSpacing = 8f;
     }
@@ -1312,7 +1344,10 @@ public static class Askisi2Builder
                Heading("Εμπόδια") +
                "Πήδα πάνω από τα εμπόδια χωρίς να τα αγγίξεις. Με ένα άγγιγμα είναι αμέσως Game Over, " +
                "όσες ζωές κι αν έχεις. Στο μενού παύσης (Esc) διαλέγεις ποια θα βγαίνουν: της πίστας, παγίδες ή " +
-               "τύπου Mario.";
+               "τύπου Mario.\n\n" +
+               Heading("Δυσκολία") +
+               "Εύκολο, Κανονικό ή Δύσκολο: Esc και μετά «Ρυθμίσεις». Όσο πιο δύσκολο, τόσο πιο γρήγορα τρέχεις " +
+               "και τόσο πιο πολλά εμπόδια βγαίνουν.";
     }
 
     static string InfoRight()
@@ -1328,7 +1363,8 @@ public static class Askisi2Builder
                "Κάθε πίστα τελειώνει στη σημαία και με Enter ακολουθεί η επόμενη. Μετά την τελευταία " +
                "ξαναρχίζεις από την πρώτη.\n\n" +
                Heading("Ταχύτητα") +
-               "Όσο περνάς εμπόδια, το παιχνίδι γίνεται πιο γρήγορο, ως ένα όριο.";
+               "Όσο περνάς εμπόδια, το παιχνίδι γίνεται πιο γρήγορο, ως ένα όριο. Την ταχύτητα τη δείχνει " +
+               "το κοντέρ κάτω δεξιά.";
     }
 
     static RectTransform Box(Transform parent, string name, Sprite sprite, Color color, Vector2 anchor, Vector2 position, Vector2 size)

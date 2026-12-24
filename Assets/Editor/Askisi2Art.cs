@@ -186,6 +186,38 @@ public static class Askisi2Art
         }, (a, b) => Hex("FF4D5E"));
         heart.Ellipse(30, 62, 8, 6, Hex("FFC2C8"));
         Save(heart, "UI_Heart", true);
+
+        CreateDial();
+    }
+
+    // Καντράν του κοντέρ: ημικύκλιο από πράσινο σε κόκκινο με μία γραμμή ανά 10 km/h, και χωριστά η βελόνα.
+    static void CreateDial()
+    {
+        const float CX = 200f, CY = 16f, OUTER = 190f, INNER = 158f;
+        var dial = new Canvas(400, 208);
+        dial.Fill(0, CY, 400, 208, (px, py) =>
+        {
+            float r = Mathf.Sqrt(Sq(px - CX) + Sq(py - CY));
+            return r <= OUTER && r >= INNER && py >= CY;
+        }, (x, y) => Gradient(1f - Mathf.Atan2(y - CY, x - CX) / Mathf.PI, (0f, "3ECF5A"), (0.5f, "FFC928"), (1f, "FF4D3D")));
+
+        for (int i = 0; i <= 6; i++)
+        {
+            float angle = Mathf.PI * i / 6f, cos = Mathf.Cos(angle), sin = Mathf.Sin(angle);
+            dial.Fill(0, 0, 400, 208, (px, py) =>
+            {
+                float along = (px - CX) * cos + (py - CY) * sin, across = (py - CY) * cos - (px - CX) * sin;
+                return along >= 122f && along <= 146f && Mathf.Abs(across) <= 4f;
+            }, (x, y) => Color.white);
+        }
+        Save(dial, "UI_Dial", true);
+
+        // Η βελόνα δείχνει προς τα πάνω και στρίβει γύρω από το κέντρο του κύκλου της, στο (20, 20).
+        var needle = new Canvas(40, 160);
+        needle.Fill(0, 20, 40, 160, (px, py) => Mathf.Abs(px - 20f) <= Mathf.Lerp(11f, 3f, (py - 20f) / 138f), (x, y) => Color.white);
+        needle.Ellipse(20, 20, 18, 18, Color.white);
+        needle.Ellipse(20, 20, 8, 8, Hex("34468C"));
+        Save(needle, "UI_Needle", true);
     }
 
     // Πίστα 1: φωτεινή μέρα
