@@ -17514,7 +17514,7 @@ MonoBehaviour:
   finishPrefab: {fileID: 8434072933843233277, guid: e66cc35b155043f4c9adee7a7fdc5ce1, type: 3}
   startDelay: 1.5
   levelDuration: 70
-  baseSpeed: 9
+  baseSpeed: 10
   kmhPerObstacle: 1
   difficulties:
   - title: "\u0395\u03CD\u03BA\u03BF\u03BB\u03BF"
@@ -21877,8 +21877,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6730609fd520d694ab18c8852cd890c4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  jumpForce: 12
-  gravityModifier: 2
+  jumpForce: 15
+  gravityModifier: 3.5
   isOnGround: 1
   jumpSound: {fileID: 8300000, guid: 2b527d84a9769b04684d648db0161b01, type: 3}
   coinSound: {fileID: 8300000, guid: 9719eabcc6ef9ee4a8ce1395e0bd881f, type: 3}

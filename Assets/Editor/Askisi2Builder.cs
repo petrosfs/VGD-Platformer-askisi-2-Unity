@@ -65,6 +65,12 @@ public static class Askisi2Builder
     const float PLAYER_YAW = 90f;
     const float ENEMY_YAW = -90f;
 
+    // Άλμα, ίδιο σε όλες τις πίστες. Ύψος = JUMP_FORCE² / (2 * 9,81 * GRAVITY) και διάρκεια
+    // = 2 * JUMP_FORCE / (9,81 * GRAVITY), δηλαδή περίπου 3,3 μονάδες και 0,87 δευτερόλεπτα.
+    const float GRAVITY = 3.5f;
+    const float JUMP_FORCE = 15f;
+    const float JUMP_CLIP_SPEED = 1.4f;          // ώστε οι κινήσεις Jump και Land να ταιριάζουν στη διάρκεια
+
     static readonly string[] LOOPING_CLIPS = { "Run", "Idle", "Walk", "Jump_Idle", "Flying", "Dance" };
 
     class EnemyType
@@ -198,7 +204,7 @@ public static class Askisi2Builder
             obstacles = Askisi2Obstacles.HILLS, obstacleBrightness = 0.82f,
             enemies = HILLS_ENEMIES,
             music = MUSIC + "Level1_flowerbed_fields.ogg",
-            baseSpeed = 7f, duration = 50f,
+            baseSpeed = 8f, duration = 50f,
         },
         new Theme
         {
@@ -224,7 +230,7 @@ public static class Askisi2Builder
             obstacles = Askisi2Obstacles.CITY, obstacleBrightness = 0.86f,
             enemies = CITY_ENEMIES,
             music = MUSIC + "Level2_overworld_theme.ogg",
-            baseSpeed = 8f, kmhPerObstacle = 1.5f, duration = 60f,
+            baseSpeed = 9f, kmhPerObstacle = 1.5f, duration = 60f,
         },
         // Τα επίπεδα των λόφων με τα αρχικά τους χρώματα (σούρουπο). Έχουν όλα ίδιο μέγεθος και θέση,
         // ώστε στην αρχή να σχηματίζουν ακριβώς την αρχική εικόνα.
@@ -252,7 +258,7 @@ public static class Askisi2Builder
             obstacles = Askisi2Obstacles.HILLS, obstacleBrightness = 0.9f, leaves = "77853A",
             enemies = HILLS_ENEMIES,
             music = MUSIC + "Level1_flowerbed_fields.ogg",
-            baseSpeed = 8.5f, duration = 65f,
+            baseSpeed = 9.5f, duration = 65f,
         },
         new Theme
         {
@@ -271,7 +277,7 @@ public static class Askisi2Builder
             obstacles = Askisi2Obstacles.CITY, obstacleBrightness = 0.88f,
             enemies = CITY_ENEMIES,
             music = MUSIC + "Level2_overworld_theme.ogg",
-            baseSpeed = 9f, duration = 70f,
+            baseSpeed = 10f, duration = 70f,
         },
     };
 
@@ -459,6 +465,7 @@ public static class Askisi2Builder
         AnimatorState land = AddState(sm, "Land", Clip(CHARACTER, "Jump_Land"), new Vector3(300, 120));
         AnimatorState death = AddState(sm, "Death", Clip(CHARACTER, "Death"), new Vector3(300, 260));
         sm.defaultState = run;
+        jump.speed = land.speed = JUMP_CLIP_SPEED;
 
         // Άλμα
         AddTransition(run, jump, 0.05f).AddCondition(AnimatorConditionMode.If, 0, "Jump_trig");
@@ -1133,6 +1140,8 @@ public static class Askisi2Builder
         audio.playOnAwake = false;
 
         var pc = player.AddComponent<PlayerController>();
+        pc.gravityModifier = GRAVITY;
+        pc.jumpForce = JUMP_FORCE;
         pc.jumpSound = Load<AudioClip>(SFX + "Jump.wav");
         pc.coinSound = Load<AudioClip>(SFX + "Coin.wav");
         pc.enemyHitSound = Load<AudioClip>(SFX + "Hit.wav");

@@ -50,7 +50,7 @@ public class SpawnManager : MonoBehaviour
     public float levelDuration = 50f;
 
     [Header("Ταχύτητα και δυσκολία (Εργαστήριο 6)")]
-    public float baseSpeed = 7f;
+    public float baseSpeed = 8f;
     [Tooltip("Πόσα km/h ανεβαίνει η ταχύτητα με κάθε εμπόδιο που περνά ο παίκτης.")]
     public float kmhPerObstacle = 1f;
     public Difficulty[] difficulties =
