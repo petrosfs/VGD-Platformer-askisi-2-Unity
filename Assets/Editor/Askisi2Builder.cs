@@ -43,6 +43,7 @@ public static class Askisi2Builder
     // Διαστάσεις (μονάδες Unity)
     const float PLAYER_X = -5f;
     const float PLAYER_HEIGHT = 1.6f;
+    const float BODY_WIDTH = 0.1f;               // πόσο πιο μπροστά από την κάψουλα φτάνει το σώμα του παίκτη
     const float ENEMY_HEIGHT = 1.1f;
     const float FLYER_HEIGHT = 1.3f;
     const float FINISH_HEIGHT = 6f;              // πιο ψηλά από τις πλατφόρμες, κάτω από το πλαίσιο μηνυμάτων
@@ -430,7 +431,9 @@ public static class Askisi2Builder
     /// <summary>
     /// Run (αρχική) → Jump (Jump_trig) → InAir → Land (Grounded_b) → Run.
     /// Run → InAir όταν χάσει το έδαφος (π.χ. πέφτει από πλατφόρμα).
-    /// Any State → Hit (Hit_trig, bonus 1) και Any State → Death (Death_b).
+    /// Any State → Death (Death_b).
+    /// Το χτύπημα από εχθρό (Hit_trig, bonus 1) είναι σε δεύτερο layer για όλο το σώμα εκτός από τα πόδια, που
+    /// συνεχίζουν το τρέξιμο ή το άλμα.
     /// </summary>
     static AnimatorController CreatePlayerController()
     {
@@ -454,7 +457,6 @@ public static class Askisi2Builder
         AnimatorState jump = AddState(sm, "Jump", Clip(CHARACTER, "Jump"), new Vector3(550, 0));
         AnimatorState inAir = AddState(sm, "InAir", Clip(CHARACTER, "Jump_Idle"), new Vector3(550, 120));
         AnimatorState land = AddState(sm, "Land", Clip(CHARACTER, "Jump_Land"), new Vector3(300, 120));
-        AnimatorState hit = AddState(sm, "Hit", Clip(CHARACTER, "HitReact"), new Vector3(50, 200));
         AnimatorState death = AddState(sm, "Death", Clip(CHARACTER, "Death"), new Vector3(300, 260));
         sm.defaultState = run;
 
@@ -469,26 +471,69 @@ public static class Askisi2Builder
         // Πτώση από πλατφόρμα χωρίς άλμα
         AddTransition(run, inAir, 0.1f).AddCondition(AnimatorConditionMode.IfNot, 0, "Grounded_b");
 
-        // Χτύπημα από εχθρό (δεν διακόπτει τον θάνατο)
-        AnimatorStateTransition toHit = sm.AddAnyStateTransition(hit);
-        toHit.hasExitTime = false;
-        toHit.duration = 0.05f;
-        toHit.canTransitionToSelf = false;
-        toHit.AddCondition(AnimatorConditionMode.If, 0, "Hit_trig");
-        toHit.AddCondition(AnimatorConditionMode.IfNot, 0, "Death_b");
-        AddTransition(hit, run, 0.1f, 0.8f).AddCondition(AnimatorConditionMode.If, 0, "Grounded_b");
-        AddTransition(hit, inAir, 0.1f, 0.8f).AddCondition(AnimatorConditionMode.IfNot, 0, "Grounded_b");
+        AddHitLayer(ac);
 
-        // Θάνατος: το clip δεν επαναλαμβάνεται και η κατάσταση δεν έχει έξοδο,
-        // οπότε ο παίκτης μένει πεσμένος στο τελευταίο καρέ.
+        // Θάνατος: το clip δεν επαναλαμβάνεται και η κατάσταση δεν έχει έξοδο, οπότε ο παίκτης μένει πεσμένος
+        // στο τελευταίο καρέ. Με το offset αρχίζει εκεί που λυγίζει, ώστε να φαίνεται αμέσως στη σύγκρουση.
         AnimatorStateTransition toDeath = sm.AddAnyStateTransition(death);
         toDeath.hasExitTime = false;
-        toDeath.duration = 0.1f;
+        toDeath.duration = 0f;
+        toDeath.offset = 0.13f;
         toDeath.canTransitionToSelf = false;
         toDeath.AddCondition(AnimatorConditionMode.If, 0, "Death_b");
 
         EditorUtility.SetDirty(ac);
         return ac;
+    }
+
+    /// <summary>
+    /// Δεύτερο layer για το χτύπημα από εχθρό. Στην κατάσταση None δεν κάνει τίποτα και φαίνεται μόνο το πρώτο layer.
+    /// </summary>
+    static void AddHitLayer(AnimatorController ac)
+    {
+        ac.AddLayer("Hit");
+        AnimatorControllerLayer[] layers = ac.layers;
+        layers[1].defaultWeight = 1f;
+        layers[1].avatarMask = UpperBodyMask();
+        ac.layers = layers;
+
+        AnimatorStateMachine sm = ac.layers[1].stateMachine;
+        AnimatorState none = AddState(sm, "None", null, new Vector3(300, 0));
+        AnimatorState hit = AddState(sm, "Hit", Clip(CHARACTER, "HitReact"), new Vector3(300, 120));
+        sm.defaultState = none;
+
+        // Χωρίς μετάβαση και με offset στο σημείο που το σώμα τινάζεται πίσω, ώστε να φαίνεται στο καρέ της επαφής.
+        AnimatorStateTransition toHit = sm.AddAnyStateTransition(hit);
+        toHit.hasExitTime = false;
+        toHit.duration = 0f;
+        toHit.offset = 0.25f;
+        toHit.AddCondition(AnimatorConditionMode.If, 0, "Hit_trig");
+        toHit.AddCondition(AnimatorConditionMode.IfNot, 0, "Death_b");
+
+        AddTransition(hit, none, 0.15f, 0.6f);
+        AddTransition(hit, none, 0f).AddCondition(AnimatorConditionMode.If, 0, "Death_b");    // ο θάνατος σε όλο το σώμα
+    }
+
+    /// <summary>Μάσκα με όλο το σώμα εκτός από τα πόδια.</summary>
+    static AvatarMask UpperBodyMask()
+    {
+        string path = ANIMATION + "UpperBody.mask";
+        var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(path);
+        if (mask == null)
+        {
+            mask = new AvatarMask();
+            AssetDatabase.CreateAsset(mask, path);
+        }
+
+        mask.transformCount = 0;
+        mask.AddTransformPath(AssetDatabase.LoadAssetAtPath<GameObject>(CHARACTER).transform);
+        for (int i = 0; i < mask.transformCount; i++)
+        {
+            string bone = mask.GetTransformPath(i);
+            mask.SetTransformActive(i, bone.Contains("/Body") && !bone.Contains("Leg"));
+        }
+        EditorUtility.SetDirty(mask);
+        return mask;
     }
 
     /// <summary>Εχθρός: συνεχής κίνηση (Walk ή Flying) και «δάγκωμα» με Attack_trig.</summary>
@@ -647,6 +692,10 @@ public static class Askisi2Builder
         trigger.isTrigger = true;
         trigger.center = b.center;
         trigger.size = b.size * 0.8f;
+        // Μπροστά φτάνει ως εκεί που φαίνεται να ακουμπούν οι δύο εικόνες, αλλιώς το χτύπημα θα αργούσε.
+        float front = b.min.x - BODY_WIDTH, back = trigger.center.x + trigger.size.x / 2f;
+        trigger.center = new Vector3((front + back) / 2f, b.center.y, b.center.z);
+        trigger.size = new Vector3(back - front, trigger.size.y, trigger.size.z);
 
         AddShadow(root, Mathf.Clamp(b.size.x * 1.1f, 0.8f, 1.5f));
 
@@ -1089,7 +1138,8 @@ public static class Askisi2Builder
         pc.enemyHitSound = Load<AudioClip>(SFX + "Hit.wav");
         pc.crashSound = Load<AudioClip>(SFX + "Explosion.wav");
         pc.dirtParticle = CreateDirtParticle(player.transform, theme.dust);
-        pc.explosionParticle = CreateExplosionParticle(player.transform);
+        pc.explosionParticle = CreateBurst("ExplosionParticle", player.transform, new Color(1f, 0.55f, 0.15f), 40, 0.6f, 5f, 0.5f);
+        pc.hitParticle = CreateBurst("HitParticle", player.transform, new Color(1f, 0.88f, 0.25f), 12, 0.3f, 4f, 0.25f);
         return player;
     }
 
@@ -1114,20 +1164,20 @@ public static class Askisi2Builder
         return ps;
     }
 
-    // Έκρηξη στη σύγκρουση με εμπόδιο
-    static ParticleSystem CreateExplosionParticle(Transform parent)
+    // Σωματίδια που σκορπίζουν μία φορά: έκρηξη στη σύγκρουση με εμπόδιο, μικρή κίτρινη λάμψη στο χτύπημα εχθρού.
+    static ParticleSystem CreateBurst(string name, Transform parent, Color color, int count, float lifetime, float speed, float size)
     {
-        ParticleSystem ps = NewParticleSystem("ExplosionParticle", parent, new Vector3(0.4f, 0.8f, 0f));
+        ParticleSystem ps = NewParticleSystem(name, parent, new Vector3(0.4f, 0.8f, 0f));
         var main = ps.main;
         main.loop = false;
         main.duration = 0.5f;
-        main.startLifetime = 0.6f;
-        main.startSpeed = 5f;
-        main.startSize = 0.5f;
-        main.startColor = new Color(1f, 0.55f, 0.15f);
+        main.startLifetime = lifetime;
+        main.startSpeed = speed;
+        main.startSize = size;
+        main.startColor = color;
         var emission = ps.emission;
         emission.rateOverTime = 0f;
-        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)40) });
+        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)count) });
         var shape = ps.shape;
         shape.shapeType = ParticleSystemShapeType.Sphere;
         shape.radius = 0.2f;

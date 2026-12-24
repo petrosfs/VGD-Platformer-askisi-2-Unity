@@ -7,7 +7,8 @@ using UnityEngine;
 /// - Έδαφος και πλατφόρμες έχουν tag "Ground". Πατάει πάνω τους μόνο όταν η επαφή είναι από πάνω.
 /// - Αν τον βρει η μπροστινή πλευρά πλατφόρμας στον αέρα, ανεβαίνει πάνω της ή πέφτει από κάτω της.
 /// - Εμπόδιο (tag "Obstacle"): θάνατος με animation μέσω Animator και ήχο σύγκρουσης.
-/// - Εχθρός (tag "Enemy"): χάνει μία ζωή· με την τρίτη επαφή θάνατος και Game Over.
+/// - Εχθρός (tag "Enemy"): χάνει μία ζωή και αναβοσβήνει όσο δεν μπορεί να χάσει άλλη· με την τρίτη επαφή
+///   θάνατος και Game Over.
 /// - Νόμισμα (tag "Coin") και σημαία τερματισμού (tag "Finish").
 /// </summary>
 [RequireComponent(typeof(Rigidbody), typeof(AudioSource))]
@@ -28,6 +29,7 @@ public class PlayerController : MonoBehaviour
     [Header("Εφέ")]
     public ParticleSystem dirtParticle;
     public ParticleSystem explosionParticle;
+    public ParticleSystem hitParticle;
 
     [Header("Ζωές (bonus 1)")]
     [Tooltip("Δευτερόλεπτα μετά από χτύπημα εχθρού όπου ο παίκτης δεν χάνει άλλη ζωή.")]
@@ -43,6 +45,7 @@ public class PlayerController : MonoBehaviour
     public float returnSpeed = 4f;
 
     const float TOLERANCE = 0.05f;    // μικρότερη επικάλυψη από αυτήν δεν μετράει ως χτύπημα
+    const float BLINK_TIME = 0.1f;    // πόσο κρατά κάθε λευκή λάμψη και πόσο το κενό ανάμεσα
 
     static readonly Collider[] nearby = new Collider[8];
 
@@ -55,9 +58,16 @@ public class PlayerController : MonoBehaviour
     AudioSource playerAudio;
     GameManager gameManager;
     float invulnerableUntil;
+    Renderer[] bodyRenderers;
+    MaterialPropertyBlock whiteGlow;
+    bool glowing;
 
     void Start()
     {
+        bodyRenderers = GetComponentsInChildren<SkinnedMeshRenderer>();
+        whiteGlow = new MaterialPropertyBlock();
+        whiteGlow.SetColor("_EmissionColor", Color.white * 0.45f);
+
         playerRb = GetComponent<Rigidbody>();
         body = GetComponent<CapsuleCollider>();
         homeX = transform.position.x;
@@ -76,6 +86,22 @@ public class PlayerController : MonoBehaviour
     {
         if (Input.GetKeyDown(KeyCode.Space) && isOnGround && gameManager.IsRunning && !gameManager.InputBlocked)
             Jump();
+        Blink();
+    }
+
+    /// <summary>
+    /// Λευκή λάμψη που αναβοσβήνει όσο ο παίκτης δεν χάνει άλλη ζωή. Αρχίζει στο καρέ της επαφής. Ο παίκτης δεν
+    /// εξαφανίζεται, ώστε να φαίνεται πάντα πού βρίσκεται.
+    /// </summary>
+    void Blink()
+    {
+        float left = invulnerableUntil - Time.time;
+        bool glow = left > 0f && gameManager.IsRunning && !gameManager.InputBlocked &&
+                    Mathf.Repeat(invulnerableTime - left, 2f * BLINK_TIME) < BLINK_TIME;
+        if (glow == glowing) return;
+
+        glowing = glow;
+        foreach (Renderer part in bodyRenderers) part.SetPropertyBlock(glow ? whiteGlow : null);
     }
 
     /// <summary>Άλμα (ερώτημα 4): στιγμιαία δύναμη προς τα πάνω, animation και ήχος.</summary>
@@ -324,6 +350,7 @@ public class PlayerController : MonoBehaviour
         if (livesLeft > 0)
         {
             playerAnim.SetTrigger("Hit_trig");
+            if (hitParticle != null) hitParticle.Play();
             playerAudio.PlayOneShot(enemyHitSound, 1f);
         }
         else
