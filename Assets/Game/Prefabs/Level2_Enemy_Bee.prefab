@@ -28,7 +28,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0.9}
-  m_LocalScale: {x: 0.8162338, y: 0.28, z: 1}
+  m_LocalScale: {x: 0.9646398, y: 0.28, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 4289747718691096625}
@@ -96,6 +96,7 @@ GameObject:
   - component: {fileID: 7043191369800262551}
   - component: {fileID: 785974571998984025}
   - component: {fileID: 4702916000015851130}
+  - component: {fileID: 6855052252896572474}
   m_Layer: 0
   m_Name: Level2_Enemy_Bee
   m_TagString: Enemy
@@ -140,8 +141,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.5936246, y: 0.75936335, z: 1.1439999}
-  m_Center: {x: 0, y: 0.8746021, z: 0}
+  m_Size: {x: 0.7015562, y: 0.89742947, z: 1.3519998}
+  m_Center: {x: 0, y: 0.5608935, z: 0}
 --- !u!114 &7043191369800262551
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -156,7 +157,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   shadow: {fileID: 9187546433274882737}
   softShadow: {fileID: 2179019842075055067}
-  width: 0.8162338
+  width: 0.9646398
 --- !u!114 &785974571998984025
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -185,6 +186,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f8827f466add85345bab58cfe50d235e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!114 &6855052252896572474
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6637341907907620208}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3baf9b8a33c834c724413fa4b1628714, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  amplitude: 0.15
+  frequency: 0.6
 --- !u!1 &6781680164975804052
 GameObject:
   m_ObjectHideFlags: 0
@@ -212,8 +227,8 @@ Transform:
   m_GameObject: {fileID: 6781680164975804052}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0.16324677, y: 0.02, z: 0.9}
-  m_LocalScale: {x: 1.159052, y: 0.5, z: 1}
+  m_LocalPosition: {x: 0.19292796, y: 0.02, z: 0.9}
+  m_LocalScale: {x: 1.3697884, y: 0.5, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 4289747718691096625}
@@ -278,23 +293,23 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: addca1409640ee645ac39ecd1e811882, type: 3}
       propertyPath: m_LocalScale.x
-      value: 0.50365514
+      value: 0.59522873
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: addca1409640ee645ac39ecd1e811882, type: 3}
       propertyPath: m_LocalScale.y
-      value: 0.50365514
+      value: 0.59522873
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: addca1409640ee645ac39ecd1e811882, type: 3}
       propertyPath: m_LocalScale.z
-      value: 0.50365514
+      value: 0.59522873
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: addca1409640ee645ac39ecd1e811882, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0.0313766
+      value: 0.03708142
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: addca1409640ee645ac39ecd1e811882, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.3969515
+      value: -0.0036027832
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: addca1409640ee645ac39ecd1e811882, type: 3}
       propertyPath: m_LocalPosition.z

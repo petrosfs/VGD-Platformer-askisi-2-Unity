@@ -44,6 +44,8 @@ public static class Askisi2Builder
     const float PLAYER_X = -5f;
     const float PLAYER_HEIGHT = 1.6f;
     const float ENEMY_HEIGHT = 1.1f;
+    const float FLYER_HEIGHT = 1.3f;
+    const float FINISH_HEIGHT = 6f;              // πιο ψηλά από τις πλατφόρμες, κάτω από το πλαίσιο μηνυμάτων
     const float OBSTACLE_SINK = 0.07f;           // πόσο βυθίζεται ένα εμπόδιο στο έδαφος
     const float COIN_HEIGHT = 0.7f;
     const float CAMERA_SIZE = 5.5f;              // ορθογραφική κάμερα: μισό ύψος της εικόνας
@@ -68,7 +70,6 @@ public static class Askisi2Builder
     {
         public string model;
         public string idleClip;   // η κίνηση που παίζει συνέχεια (περπάτημα ή πέταγμα)
-        public float hover;       // ύψος πάνω από την επιφάνεια (για όσους πετούν)
     }
 
     // Ένα επίπεδο του φόντου. Με speed = 0 μένει ακίνητο· τα υπόλοιπα κυλούν με διαφορετική
@@ -128,6 +129,7 @@ public static class Askisi2Builder
         { "Enemy/Main", "9B4FD6" }, { "Enemy/Main_Dark", "5E2A8E" },
         { "Enemy/Horns", "FFD36B" }, { "Enemy/Teeth", "FFFFFF" },
         { "Crab/Main", "E8413C" }, { "Crab/Main_Dark", "A82622" },
+        { "Bee/Main", "FFC423" }, { "Bee/Wings", "9BE8F0" },
     };
 
     // Το γρασίδι και το χώμα της πλατφόρμας στους τόνους του σούρουπου.
@@ -142,6 +144,8 @@ public static class Askisi2Builder
     {
         { "Cube_Bricks/Red", "93A8DE" }, { "Cube_Bricks/Red_Dark", "55679E" },
         { "Skull/Main", "E4D8B8" }, { "Skull/Main_Light", "FFF4D8" },
+        { "Enemy/Main", "C76BFF" }, { "Enemy/Main_Dark", "7A3CB0" },
+        { "Enemy/Horns", "FFD36B" }, { "Enemy/Teeth", "FFFFFF" },
         { "Bee/Main", "FFC423" }, { "Bee/Wings", "9BE8F0" },
         { "Character/Main", "1FA8FF" },
     };
@@ -160,8 +164,11 @@ public static class Askisi2Builder
     static readonly EnemyType[] CITY_ENEMIES =
     {
         new EnemyType { model = QT + "Enemies/Skull.fbx", idleClip = "Walk" },
-        new EnemyType { model = QT + "Enemies/Bee.fbx", idleClip = "Flying", hover = 0.4f },
+        new EnemyType { model = QT + "Enemies/Enemy.fbx", idleClip = "Walk" },
     };
+
+    // Ο ιπτάμενος εχθρός, ίδιος σε όλες τις πίστες.
+    static readonly EnemyType FLYER = new EnemyType { model = QT + "Enemies/Bee.fbx", idleClip = "Flying" };
 
     static readonly Theme[] THEMES =
     {
@@ -544,7 +551,7 @@ public static class Askisi2Builder
     {
         var root = new GameObject("Finish");
         root.tag = "Finish";
-        Paint(AddModel(root, FLAG, 3f, 10f, 0f), "Common", FLAG, COMMON_PALETTE);
+        Paint(AddModel(root, FLAG, FINISH_HEIGHT, 10f, 0f), "Common", FLAG, COMMON_PALETTE);
         AddShadow(root, 1.2f);
 
         // Ψηλός trigger: ο παίκτης τον ακουμπά είτε τρέχει είτε πηδά.
@@ -618,15 +625,15 @@ public static class Askisi2Builder
         return SavePrefab(root, name);
     }
 
-    static GameObject CreateEnemyPrefab(EnemyType type, Theme theme)
+    static GameObject CreateEnemyPrefab(EnemyType type, Theme theme, bool flying = false)
     {
+        float height = flying ? FLYER_HEIGHT : ENEMY_HEIGHT;
         string prefix = theme.sceneName;
         string name = prefix + "_Enemy_" + Path.GetFileNameWithoutExtension(type.model);
         var root = new GameObject(name);
         root.tag = "Enemy";
-        GameObject model = AddModel(root, type.model, ENEMY_HEIGHT, ENEMY_HEIGHT * 1.3f, ENEMY_YAW);
+        GameObject model = AddModel(root, type.model, height, height * 1.3f, ENEMY_YAW);
         PutFeetOnGround(model, Clip(type.model, type.idleClip));
-        model.transform.localPosition += Vector3.up * type.hover;
         Paint(model, prefix, type.model, theme.palette);
 
         Animator animator = model.GetComponent<Animator>();
@@ -644,6 +651,7 @@ public static class Askisi2Builder
 
         root.AddComponent<MoveLeft>();    // δεν μετράει ως εμπόδιο, άρα δεν ανεβάζει την ταχύτητα
         root.AddComponent<Enemy>();
+        if (flying) root.AddComponent<Hover>();    // το ύψος που πετά το δίνει το SpawnManager
         return SavePrefab(root, name);
     }
 
@@ -863,6 +871,7 @@ public static class Askisi2Builder
         spawner.obstacleSets = obstacleSets;
         spawner.platformPrefabs = platforms;
         spawner.enemyPrefabs = enemies;
+        spawner.flyerPrefab = CreateEnemyPrefab(FLYER, theme, true);
         spawner.coinPrefab = coin;
         spawner.finishPrefab = finish;
         spawner.baseSpeed = theme.baseSpeed;
@@ -1354,7 +1363,8 @@ public static class Askisi2Builder
     {
         return Heading("Εχθροί και ζωές") +
                "Κάθε επαφή με εχθρό, ακόμη και από πάνω, κοστίζει μία ζωή. Ξεκινάς με 3 σε κάθε πίστα και " +
-               "στις 0 είναι Game Over. Μετά από χτύπημα δεν χάνεις άλλη για 1,2 δευτερόλεπτα.\n\n" +
+               "στις 0 είναι Game Over. Μετά από χτύπημα δεν χάνεις άλλη για 1,2 δευτερόλεπτα. Οι ιπτάμενοι " +
+               "περνούν από πάνω σου: μην πηδήξεις.\n\n" +
                Heading("Νομίσματα") +
                "Τα μαζεύεις αγγίζοντάς τα. Μετρούν χωριστά σε κάθε πίστα.\n\n" +
                Heading("Πλατφόρμες") +

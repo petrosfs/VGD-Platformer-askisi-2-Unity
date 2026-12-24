@@ -17,12 +17,17 @@ public class Difficulty
     public float maxSpeed;
     public int obstaclesPerLevelUp;     // κάθε πόσα εμπόδια ανεβαίνει η ταχύτητα
     public float spawnInterval;         // δευτερόλεπτα ανάμεσα σε δύο αντικείμενα
-    public int obstacleChance;          // πόσα στα 10 αντικείμενα είναι εμπόδια
-    public int coinChance;              // πόσα στα 10 είναι σειρές νομισμάτων στο έδαφος
+
+    // Πόσα στα 10 αντικείμενα είναι από κάθε είδος. Τα υπόλοιπα είναι πλατφόρμες.
+    public int obstacleChance;
+    public int enemyChance;             // εχθρός στο έδαφος
+    public int flyerChance;             // ιπτάμενος εχθρός, με νομίσματα από κάτω
+    public int coinChance;              // σειρά νομισμάτων στο έδαφος
 }
 
 /// <summary>
 /// Δημιουργεί εμπόδια, πλατφόρμες, εχθρούς και νομίσματα στα δεξιά της οθόνης (ερωτήματα 3, 5, 6, 7).
+/// Κάθε πίστα αρχίζει με ένα από κάθε είδος (OPENING) και μετά η σειρά είναι τυχαία.
 /// Όπως στο Εργαστήριο 5-6: InvokeRepeating για τη δημιουργία, Instantiate των prefabs και
 /// ταχύτητα των αντικειμένων (MoveLeft) ανάλογα με τη δυσκολία.
 /// Ένα αντικείμενο τη φορά, ώστε να μην επικαλύπτονται (π.χ. εμπόδιο κάτω από πλατφόρμα).
@@ -34,6 +39,7 @@ public class SpawnManager : MonoBehaviour
     public ObstacleSet[] obstacleSets;
     public GameObject[] platformPrefabs;
     public GameObject[] enemyPrefabs;
+    public GameObject flyerPrefab;
     public GameObject coinPrefab;
     public GameObject finishPrefab;
 
@@ -48,11 +54,11 @@ public class SpawnManager : MonoBehaviour
     public Difficulty[] difficulties =
     {
         new Difficulty { title = "Εύκολο", speedBonus = 0f, maxSpeed = 11f, obstaclesPerLevelUp = 4,
-                         spawnInterval = 1.7f, obstacleChance = 3, coinChance = 2 },
+                         spawnInterval = 1.7f, obstacleChance = 3, enemyChance = 1, flyerChance = 1, coinChance = 2 },
         new Difficulty { title = "Κανονικό", speedBonus = 1f, maxSpeed = 13f, obstaclesPerLevelUp = 3,
-                         spawnInterval = 1.6f, obstacleChance = 4, coinChance = 2 },
+                         spawnInterval = 1.6f, obstacleChance = 4, enemyChance = 1, flyerChance = 2, coinChance = 1 },
         new Difficulty { title = "Δύσκολο", speedBonus = 2f, maxSpeed = 15f, obstaclesPerLevelUp = 2,
-                         spawnInterval = 1.45f, obstacleChance = 5, coinChance = 1 },
+                         spawnInterval = 1.45f, obstacleChance = 5, enemyChance = 1, flyerChance = 2, coinChance = 0 },
     };
 
     [Header("Θέσεις")]
@@ -60,6 +66,8 @@ public class SpawnManager : MonoBehaviour
     [Tooltip("Ύψος της κάτω πλευράς των πλατφορμών. Ο παίκτης (1,6) περνά από κάτω.")]
     public float platformBottom = 2f;
     [Range(0f, 1f)] public float enemyOnPlatformChance = 0.6f;
+    [Tooltip("Ύψος του ιπτάμενου εχθρού. Ο παίκτης περνά από κάτω, αλλά αν πηδήξει εκεί τον χτυπά.")]
+    public float flyerHeight = 2.7f;
 
     /// <summary>
     /// Θέση δημιουργίας: το spawnX, ή πιο δεξιά αν το παράθυρο είναι τόσο φαρδύ που το
@@ -79,6 +87,13 @@ public class SpawnManager : MonoBehaviour
     const string DIFFICULTY_KEY = "Difficulty";
     const int DEFAULT_DIFFICULTY = 1;    // Κανονικό
 
+    const float COIN_SPACING = 1.1f;
+
+    enum Kind { Coins, Obstacle, Platform, Enemy, Flyer }
+
+    // Η αρχή κάθε πίστας, ώστε να εμφανίζονται σίγουρα όλα τα είδη.
+    static readonly Kind[] OPENING = { Kind.Coins, Kind.Obstacle, Kind.Platform, Kind.Enemy, Kind.Flyer };
+
     public string ObstacleSetTitle => obstacleSets[setIndex].title;
     public string DifficultyTitle => Current.title;
 
@@ -87,6 +102,7 @@ public class SpawnManager : MonoBehaviour
     GameManager gameManager;
     int setIndex;
     int difficultyIndex;
+    int openingIndex;    // πόσα από το OPENING έχουν βγει
     float lastSpawnTime;
     float elapsed;
     bool finishSpawned;
@@ -148,12 +164,26 @@ public class SpawnManager : MonoBehaviour
         if (!gameManager.IsRunning) return;
         lastSpawnTime = Time.time;
 
-        // Στα 10: obstacleChance εμπόδια, 1 εχθρός, coinChance νομίσματα και τα υπόλοιπα πλατφόρμες.
+        bool opening = openingIndex < OPENING.Length;
+        switch (opening ? OPENING[openingIndex++] : RandomKind())
+        {
+            case Kind.Coins: SpawnGroundCoins(Random.Range(3, 6)); break;
+            case Kind.Obstacle: SpawnObstacle(); break;
+            case Kind.Platform: SpawnPlatform(opening || Random.value < enemyOnPlatformChance); break;
+            case Kind.Enemy: SpawnGroundEnemy(); break;
+            case Kind.Flyer: SpawnFlyer(); break;
+        }
+    }
+
+    /// <summary>Τυχαίο είδος, με τις αναλογίες της δυσκολίας.</summary>
+    Kind RandomKind()
+    {
         int choice = Random.Range(0, 10);
-        if (choice < Current.obstacleChance) SpawnObstacle();
-        else if (choice < Current.obstacleChance + 1) SpawnGroundEnemy();
-        else if (choice < 10 - Current.coinChance) SpawnPlatform();
-        else SpawnGroundCoins();
+        if ((choice -= Current.obstacleChance) < 0) return Kind.Obstacle;
+        if ((choice -= Current.enemyChance) < 0) return Kind.Enemy;
+        if ((choice -= Current.flyerChance) < 0) return Kind.Flyer;
+        if ((choice -= Current.coinChance) < 0) return Kind.Coins;
+        return Kind.Platform;
     }
 
     /// <summary>
@@ -191,15 +221,23 @@ public class SpawnManager : MonoBehaviour
         Spawn(prefab, new Vector3(SpawnX, 0f, 0f));
     }
 
-    void SpawnGroundCoins()
+    void SpawnGroundCoins(int count)
     {
-        int count = Random.Range(3, 6);
         float startX = SpawnX;
         for (int i = 0; i < count; i++)
-            Spawn(coinPrefab, new Vector3(startX + i * 1.1f, 0.7f, 0f));
+            Spawn(coinPrefab, new Vector3(startX + i * COIN_SPACING, 0.7f, 0f));
     }
 
-    void SpawnPlatform()
+    /// <summary>
+    /// Ιπτάμενος εχθρός πάνω από το μεσαίο από πέντε νομίσματα: συμφέρει να μείνει κάτω ο παίκτης.
+    /// </summary>
+    void SpawnFlyer()
+    {
+        SpawnGroundCoins(5);
+        Spawn(flyerPrefab, new Vector3(SpawnX + 2 * COIN_SPACING, flyerHeight, 0f));
+    }
+
+    void SpawnPlatform(bool hasEnemy)
     {
         GameObject prefab = platformPrefabs[Random.Range(0, platformPrefabs.Length)];
 
@@ -212,7 +250,6 @@ public class SpawnManager : MonoBehaviour
         Spawn(prefab, new Vector3(centerX, platformBottom, 0f));
 
         // Εχθρός στη δεξιά άκρη της πλατφόρμας, ώστε ο παίκτης να μπορεί να προσγειωθεί αριστερά του.
-        bool hasEnemy = Random.value < enemyOnPlatformChance;
         float enemyX = centerX + width / 2f - 0.7f;
         if (hasEnemy)
         {

@@ -2640,7 +2640,7 @@ ParticleSystem:
           m_PostInfinity: 2
           m_RotationOrder: 4
       cycleCount: 1
-      repeatInterval: 0.0001
+      repeatInterval: 0.01
       probability: 1
   SizeModule:
     enabled: 0
@@ -12619,7 +12619,8 @@ MonoBehaviour:
   - {fileID: 926114612720878491, guid: 6f049429bc83379479d5b905e6506b93, type: 3}
   enemyPrefabs:
   - {fileID: 3177721505963031910, guid: 0108ee23c0c24184699edb6985bad562, type: 3}
-  - {fileID: 7943308923304469590, guid: fa28ec53a705b0849a2031df0e34fbd8, type: 3}
+  - {fileID: 2945793029274754434, guid: 53f0d0981b678eb46bb38b6c22bdf5ed, type: 3}
+  flyerPrefab: {fileID: 7943308923304469590, guid: fa28ec53a705b0849a2031df0e34fbd8, type: 3}
   coinPrefab: {fileID: 8607189123614763953, guid: 8dc11d43a975ad1439b7caf668b49e5e, type: 3}
   finishPrefab: {fileID: 8434072933843233277, guid: e66cc35b155043f4c9adee7a7fdc5ce1, type: 3}
   startDelay: 1.5
@@ -12633,6 +12634,8 @@ MonoBehaviour:
     obstaclesPerLevelUp: 4
     spawnInterval: 1.7
     obstacleChance: 3
+    enemyChance: 1
+    flyerChance: 1
     coinChance: 2
   - title: "\u039A\u03B1\u03BD\u03BF\u03BD\u03B9\u03BA\u03CC"
     speedBonus: 1
@@ -12640,17 +12643,22 @@ MonoBehaviour:
     obstaclesPerLevelUp: 3
     spawnInterval: 1.6
     obstacleChance: 4
-    coinChance: 2
+    enemyChance: 1
+    flyerChance: 2
+    coinChance: 1
   - title: "\u0394\u03CD\u03C3\u03BA\u03BF\u03BB\u03BF"
     speedBonus: 2
     maxSpeed: 15
     obstaclesPerLevelUp: 2
     spawnInterval: 1.45
     obstacleChance: 5
-    coinChance: 1
+    enemyChance: 1
+    flyerChance: 2
+    coinChance: 0
   spawnX: 13.8
   platformBottom: 2
   enemyOnPlatformChance: 0.6
+  flyerHeight: 2.7
 --- !u!4 &940340223
 Transform:
   m_ObjectHideFlags: 0
@@ -17099,7 +17107,10 @@ MonoBehaviour:
     \u03BA\u03B1\u03B9 \u03C3\u03C4\u03B9\u03C2 0 \u03B5\u03AF\u03BD\u03B1\u03B9
     Game Over. \u039C\u03B5\u03C4\u03AC \u03B1\u03C0\u03CC \u03C7\u03C4\u03CD\u03C0\u03B7\u03BC\u03B1
     \u03B4\u03B5\u03BD \u03C7\u03AC\u03BD\u03B5\u03B9\u03C2 \u03AC\u03BB\u03BB\u03B7
-    \u03B3\u03B9\u03B1 1,2 \u03B4\u03B5\u03C5\u03C4\u03B5\u03C1\u03CC\u03BB\u03B5\u03C0\u03C4\u03B1.\n\n<color=#FFC928><size=120%><b>\u039D\u03BF\u03BC\u03AF\u03C3\u03BC\u03B1\u03C4\u03B1</b></size></color>\n\u03A4\u03B1
+    \u03B3\u03B9\u03B1 1,2 \u03B4\u03B5\u03C5\u03C4\u03B5\u03C1\u03CC\u03BB\u03B5\u03C0\u03C4\u03B1.
+    \u039F\u03B9 \u03B9\u03C0\u03C4\u03AC\u03BC\u03B5\u03BD\u03BF\u03B9 \u03C0\u03B5\u03C1\u03BD\u03BF\u03CD\u03BD
+    \u03B1\u03C0\u03CC \u03C0\u03AC\u03BD\u03C9 \u03C3\u03BF\u03C5: \u03BC\u03B7\u03BD
+    \u03C0\u03B7\u03B4\u03AE\u03BE\u03B5\u03B9\u03C2.\n\n<color=#FFC928><size=120%><b>\u039D\u03BF\u03BC\u03AF\u03C3\u03BC\u03B1\u03C4\u03B1</b></size></color>\n\u03A4\u03B1
     \u03BC\u03B1\u03B6\u03B5\u03CD\u03B5\u03B9\u03C2 \u03B1\u03B3\u03B3\u03AF\u03B6\u03BF\u03BD\u03C4\u03AC\u03C2
     \u03C4\u03B1. \u039C\u03B5\u03C4\u03C1\u03BF\u03CD\u03BD \u03C7\u03C9\u03C1\u03B9\u03C3\u03C4\u03AC
     \u03C3\u03B5 \u03BA\u03AC\u03B8\u03B5 \u03C0\u03AF\u03C3\u03C4\u03B1.\n\n<color=#FFC928><size=120%><b>\u03A0\u03BB\u03B1\u03C4\u03C6\u03CC\u03C1\u03BC\u03B5\u03C2</b></size></color>\n\u03A0\u03AE\u03B4\u03B1
