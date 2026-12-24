@@ -642,7 +642,7 @@ public static class Askisi2Builder
 
         AddShadow(root, Mathf.Clamp(b.size.x * 1.1f, 0.8f, 1.5f));
 
-        root.AddComponent<MoveLeft>().countAsObstacle = true;
+        root.AddComponent<MoveLeft>();    // δεν μετράει ως εμπόδιο, άρα δεν ανεβάζει την ταχύτητα
         root.AddComponent<Enemy>();
         return SavePrefab(root, name);
     }
@@ -1328,7 +1328,7 @@ public static class Askisi2Builder
                "Κάθε πίστα τελειώνει στη σημαία και με Enter ακολουθεί η επόμενη. Μετά την τελευταία " +
                "ξαναρχίζεις από την πρώτη.\n\n" +
                Heading("Ταχύτητα") +
-               "Όσο περνάς εμπόδια και εχθρούς, το παιχνίδι γίνεται πιο γρήγορο, ως ένα όριο.";
+               "Όσο περνάς εμπόδια, το παιχνίδι γίνεται πιο γρήγορο, ως ένα όριο.";
     }
 
     static RectTransform Box(Transform parent, string name, Sprite sprite, Color color, Vector2 anchor, Vector2 position, Vector2 size)

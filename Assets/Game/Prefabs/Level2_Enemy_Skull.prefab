@@ -172,7 +172,7 @@ MonoBehaviour:
   speed: 7
   spawner: {fileID: 0}
   destroyOutOfBounds: 1
-  countAsObstacle: 1
+  countAsObstacle: 0
 --- !u!114 &3570114723623296785
 MonoBehaviour:
   m_ObjectHideFlags: 0
