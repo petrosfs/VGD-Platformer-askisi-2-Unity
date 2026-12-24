@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 /// Κρατά νομίσματα, ζωές και εμπόδια που πέρασε ο παίκτης, και ενημερώνει τα κείμενα TextMeshPro.
 /// - Game Over: όλα σταματούν (τα MoveLeft και το SpawnManager ρωτούν το IsRunning).
 /// - Τερματισμός: Time.timeScale = 0 (το παιχνίδι «παγώνει») και μήνυμα στο Console.
-/// - Επόμενη πίστα με SceneManager.LoadScene (Εργαστήριο 6).
+/// - Επόμενη πίστα με SceneManager.LoadScene (Εργαστήριο 6), αν είναι ανοιχτή (LevelProgress).
 /// </summary>
 public class GameManager : MonoBehaviour
 {
@@ -48,6 +48,8 @@ public class GameManager : MonoBehaviour
     public int ObstaclesPassed { get; private set; }
     public float PlayerX => player != null ? player.position.x : 0f;
 
+    bool NextIsOpen => !isLastLevel && LevelProgress.IsUnlocked(nextSceneName);
+
     int coins;
     bool gameOver;
     bool finished;
@@ -73,7 +75,7 @@ public class GameManager : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.R))
             LoadScene(SceneManager.GetActiveScene().name);
         else if (finished && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)))
-            LoadScene(nextSceneName);
+            LoadScene(NextIsOpen ? nextSceneName : LevelProgress.FirstLevel);
     }
 
     public void CollectCoin()
@@ -124,10 +126,11 @@ public class GameManager : MonoBehaviour
         // Ερώτημα 7: μήνυμα στην κονσόλα και πάγωμα του παιχνιδιού.
         Debug.Log("Τερματισμός! Ο παίκτης έφτασε στο τέλος του " + levelTitle + " με " + coins + " νομίσματα.");
         Time.timeScale = 0f;
+        LevelProgress.Save(SceneManager.GetActiveScene().name, coins);
 
         if (effectsSource != null && finishSound != null) effectsSource.PlayOneShot(finishSound);
 
-        string next = isLastLevel ? "Enter: ξανά από την αρχή" : "Enter: επόμενη πίστα";
+        string next = NextIsOpen ? "Enter: επόμενη πίστα" : "Enter: ξανά από την αρχή";
         ShowEnd("ΤΕΡΜΑΤΙΣΜΟΣ!\n<size=50%>Νομίσματα: " + coins + "\n" + next + "\nR: ξανά αυτή η πίστα</size>");
     }
 

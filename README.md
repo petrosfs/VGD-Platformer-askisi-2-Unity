@@ -17,7 +17,7 @@
 | Space | Άλμα |
 | Esc | Μενού παύσης (Συνέχεια, Επανεκκίνηση πίστας, Εμπόδια, Ρυθμίσεις, Πληροφορίες, Έξοδος) ή κλείσιμο παραθύρου |
 | R | Επανεκκίνηση πίστας (μετά από Game Over ή τερματισμό) |
-| Enter | Επόμενη πίστα (μετά τον τερματισμό) |
+| Enter | Συνέχεια μετά τον τερματισμό |
 
 Το εικονίδιο **i** πάνω δεξιά ανοίγει τους κανόνες του παιχνιδιού. Στα μενού δουλεύουν το ποντίκι και τα
 βελάκια με Enter ή Space.
@@ -74,7 +74,7 @@
 | Τύπου Mario | σωλήνας, κύβος με καρφιά, κανόνι, μπάλα με καρφιά | σωλήνας, βόμβα, κύβος με καρφιά, κανόνι |
 
 ## Δομή
-- `Assets/Scripts` — λογική παιχνιδιού: `PlayerController`, `GameManager`, `SpawnManager`, `MoveLeft`, `RepeatBackground`, `Enemy`, `Coin`, `BlobShadow`, `GroundScroll`, `PauseMenu`, `FpsCounter`, `Speedometer`, `Hover`.
+- `Assets/Scripts` — λογική παιχνιδιού: `PlayerController`, `GameManager`, `SpawnManager`, `MoveLeft`, `RepeatBackground`, `Enemy`, `Coin`, `BlobShadow`, `GroundScroll`, `PauseMenu`, `FpsCounter`, `Speedometer`, `Hover`, `LevelProgress`.
 - `Assets/Editor/Askisi2Builder.cs` — φτιάχνει prefabs, Animator Controllers και σκηνές· το `Askisi2Obstacles.cs` τα εμπόδια και το `Askisi2Art.cs` τις εικόνες.
 - `Assets/Game` — prefabs, υλικά, meshes, εικόνες και Animator Controllers που παράγει το builder.
 - `Assets/ThirdParty` — μοντέλα, εικόνες και ήχοι CC0 (βλ. `CREDITS.md`).

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>Μια ομάδα εμποδίων που διαλέγει ο παίκτης από το μενού παύσης.</summary>
 [System.Serializable]
@@ -30,6 +31,7 @@ public class Difficulty
 /// Όπως στο Εργαστήριο 5-6: InvokeRepeating για τη δημιουργία, Instantiate των prefabs και
 /// ταχύτητα των αντικειμένων (MoveLeft) ανάλογα με τη δυσκολία.
 /// Ένα αντικείμενο τη φορά, ώστε να μην επικαλύπτονται (π.χ. εμπόδιο κάτω από πλατφόρμα).
+/// Κάθε πίστα βγάζει πάντα τον ίδιο συνολικό αριθμό νομισμάτων (LevelProgress), μοιρασμένα στη διάρκειά της.
 /// Μετά από levelDuration δευτερόλεπτα σταματά και στέλνει τη σημαία τερματισμού.
 /// </summary>
 public class SpawnManager : MonoBehaviour
@@ -88,6 +90,7 @@ public class SpawnManager : MonoBehaviour
     const int DEFAULT_DIFFICULTY = 1;    // Κανονικό
 
     const float COIN_SPACING = 1.1f;
+    const int COIN_MARGIN = 5;    // πόσα νομίσματα μπροστά ή πίσω από τον ρυθμό της πίστας επιτρέπονται
 
     /// <summary>Μία μονάδα της Unity είναι ένα μέτρο, άρα km/h = μονάδες ανά δευτερόλεπτο * 3,6.</summary>
     public const float KMH = 3.6f;
@@ -102,10 +105,15 @@ public class SpawnManager : MonoBehaviour
 
     Difficulty Current => difficulties[difficultyIndex];
 
+    /// <summary>Πόσα νομίσματα έπρεπε να έχουν βγει ως τώρα, αν έβγαιναν με σταθερό ρυθμό.</summary>
+    int CoinsDue => Mathf.RoundToInt(coinTotal * Mathf.Clamp01(elapsed / levelDuration));
+
     GameManager gameManager;
     int setIndex;
     int difficultyIndex;
     int openingIndex;    // πόσα από το OPENING έχουν βγει
+    int coinTotal;       // πόσα νομίσματα βγάζει συνολικά η πίστα
+    int coinsSpawned;
     float lastSpawnTime;
     float elapsed;
     bool finishSpawned;
@@ -115,6 +123,7 @@ public class SpawnManager : MonoBehaviour
     void Awake()
     {
         gameManager = FindObjectOfType<GameManager>();
+        coinTotal = LevelProgress.CoinTotal(SceneManager.GetActiveScene().name);
         setIndex = Mathf.Clamp(PlayerPrefs.GetInt(SET_KEY, 0), 0, obstacleSets.Length - 1);
         difficultyIndex = Mathf.Clamp(PlayerPrefs.GetInt(DIFFICULTY_KEY, DEFAULT_DIFFICULTY), 0, difficulties.Length - 1);
     }
@@ -143,13 +152,6 @@ public class SpawnManager : MonoBehaviour
 
         elapsed += Time.deltaTime;
         gameManager.SetProgress(Mathf.Clamp01(elapsed / levelDuration));
-
-        if (!finishSpawned && elapsed >= levelDuration)
-        {
-            finishSpawned = true;
-            CancelInvoke(nameof(SpawnNext));
-            Invoke(nameof(SpawnFinish), Current.spawnInterval);   // κενό διάστημα πριν από τη σημαία
-        }
     }
 
     /// <summary>
@@ -167,8 +169,19 @@ public class SpawnManager : MonoBehaviour
         if (!gameManager.IsRunning) return;
         lastSpawnTime = Time.time;
 
+        if (elapsed >= levelDuration)
+        {
+            SpawnEnd();
+            return;
+        }
+
         bool opening = openingIndex < OPENING.Length;
-        switch (opening ? OPENING[openingIndex++] : RandomKind())
+        Kind kind;
+        if (opening) kind = OPENING[openingIndex++];
+        else if (CoinsDue - coinsSpawned >= COIN_MARGIN) kind = Kind.Coins;    // έχουν βγει λίγα ως τώρα
+        else kind = RandomKind();
+
+        switch (kind)
         {
             case Kind.Coins: SpawnGroundCoins(Random.Range(3, 6)); break;
             case Kind.Obstacle: SpawnObstacle(); break;
@@ -176,6 +189,18 @@ public class SpawnManager : MonoBehaviour
             case Kind.Enemy: SpawnGroundEnemy(); break;
             case Kind.Flyer: SpawnFlyer(); break;
         }
+    }
+
+    /// <summary>Το τέλος της πίστας: όσα νομίσματα έμειναν και μετά η σημαία.</summary>
+    void SpawnEnd()
+    {
+        finishSpawned = true;
+        CancelInvoke(nameof(SpawnNext));
+
+        int left = coinTotal - coinsSpawned;
+        SpawnGroundCoins(left);
+        if (left > 0) Invoke(nameof(SpawnFinish), Current.spawnInterval);
+        else SpawnFinish();
     }
 
     /// <summary>Τυχαίο είδος, με τις αναλογίες της δυσκολίας.</summary>
@@ -228,7 +253,7 @@ public class SpawnManager : MonoBehaviour
     {
         float startX = SpawnX;
         for (int i = 0; i < count; i++)
-            Spawn(coinPrefab, new Vector3(startX + i * COIN_SPACING, 0.7f, 0f));
+            SpawnCoin(new Vector3(startX + i * COIN_SPACING, 0.7f, 0f));
     }
 
     /// <summary>
@@ -264,8 +289,16 @@ public class SpawnManager : MonoBehaviour
         for (float x = centerX - width / 2f + 0.5f; x < centerX + width / 2f; x += 1f)
         {
             if (hasEnemy && Mathf.Abs(x - enemyX) < 1f) continue;
-            Spawn(coinPrefab, new Vector3(x, top + 0.7f, 0f));
+            SpawnCoin(new Vector3(x, top + 0.7f, 0f));
         }
+    }
+
+    /// <summary>Δεν βγάζει νόμισμα αν έχουν ήδη βγει πολλά ως τώρα ή αν βγήκαν όλα της πίστας.</summary>
+    void SpawnCoin(Vector3 position)
+    {
+        if (coinsSpawned >= Mathf.Min(CoinsDue + COIN_MARGIN, coinTotal)) return;
+        coinsSpawned++;
+        Spawn(coinPrefab, position);
     }
 
     void SpawnFinish()
