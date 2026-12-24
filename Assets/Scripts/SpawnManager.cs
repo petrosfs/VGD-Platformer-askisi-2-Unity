@@ -15,7 +15,6 @@ public class Difficulty
     public string title;
     public float speedBonus;            // προστίθεται στην αρχική ταχύτητα της πίστας
     public float maxSpeed;
-    public int obstaclesPerLevelUp;     // κάθε πόσα εμπόδια ανεβαίνει η ταχύτητα
     public float spawnInterval;         // δευτερόλεπτα ανάμεσα σε δύο αντικείμενα
 
     // Πόσα στα 10 αντικείμενα είναι από κάθε είδος. Τα υπόλοιπα είναι πλατφόρμες.
@@ -50,14 +49,15 @@ public class SpawnManager : MonoBehaviour
 
     [Header("Ταχύτητα και δυσκολία (Εργαστήριο 6)")]
     public float baseSpeed = 7f;
-    public float speedStep = 0.6f;
+    [Tooltip("Πόσα km/h ανεβαίνει η ταχύτητα με κάθε εμπόδιο που περνά ο παίκτης.")]
+    public float kmhPerObstacle = 1f;
     public Difficulty[] difficulties =
     {
-        new Difficulty { title = "Εύκολο", speedBonus = 0f, maxSpeed = 11f, obstaclesPerLevelUp = 4,
+        new Difficulty { title = "Εύκολο", speedBonus = 0f, maxSpeed = 11f,
                          spawnInterval = 1.7f, obstacleChance = 3, enemyChance = 1, flyerChance = 1, coinChance = 2 },
-        new Difficulty { title = "Κανονικό", speedBonus = 1f, maxSpeed = 13f, obstaclesPerLevelUp = 3,
+        new Difficulty { title = "Κανονικό", speedBonus = 1f, maxSpeed = 13f,
                          spawnInterval = 1.6f, obstacleChance = 4, enemyChance = 1, flyerChance = 2, coinChance = 1 },
-        new Difficulty { title = "Δύσκολο", speedBonus = 2f, maxSpeed = 15f, obstaclesPerLevelUp = 2,
+        new Difficulty { title = "Δύσκολο", speedBonus = 2f, maxSpeed = 15f,
                          spawnInterval = 1.45f, obstacleChance = 5, enemyChance = 1, flyerChance = 2, coinChance = 0 },
     };
 
@@ -88,6 +88,9 @@ public class SpawnManager : MonoBehaviour
     const int DEFAULT_DIFFICULTY = 1;    // Κανονικό
 
     const float COIN_SPACING = 1.1f;
+
+    /// <summary>Μία μονάδα της Unity είναι ένα μέτρο, άρα km/h = μονάδες ανά δευτερόλεπτο * 3,6.</summary>
+    public const float KMH = 3.6f;
 
     enum Kind { Coins, Obstacle, Platform, Enemy, Flyer }
 
@@ -150,13 +153,13 @@ public class SpawnManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Ταχύτητα με κανόνα, όπως στο Εργαστήριο 6: ανά obstaclesPerLevelUp εμπόδια που περνά
-    /// ο παίκτης, ανεβαίνει κατά ένα speedStep (ακέραια διαίρεση), ως το maxSpeed της δυσκολίας.
+    /// Ταχύτητα με κανόνα, όπως στο Εργαστήριο 6: με κάθε εμπόδιο που περνά ο παίκτης ανεβαίνει
+    /// κατά kmhPerObstacle, ως το maxSpeed της δυσκολίας.
     /// </summary>
     public float CurrentSpeed()
     {
-        int steps = gameManager.ObstaclesPassed / Current.obstaclesPerLevelUp;
-        return Mathf.Min(baseSpeed + Current.speedBonus + steps * speedStep, Current.maxSpeed);
+        float increase = gameManager.ObstaclesPassed * kmhPerObstacle / KMH;
+        return Mathf.Min(baseSpeed + Current.speedBonus + increase, Current.maxSpeed);
     }
 
     void SpawnNext()

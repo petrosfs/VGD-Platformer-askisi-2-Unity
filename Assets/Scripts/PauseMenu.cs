@@ -27,6 +27,8 @@ public class PauseMenu : MonoBehaviour
     public Button settingsButton;
     public Button difficultyButton;
     public TextMeshProUGUI difficultyLabel;
+    public Button speedometerButton;
+    public TextMeshProUGUI speedometerLabel;
     public Button backButton;
     public Button infoButton;
     public Button quitButton;
@@ -34,6 +36,9 @@ public class PauseMenu : MonoBehaviour
 
     [Header("Επιλογή εμποδίων και δυσκολίας")]
     public SpawnManager spawner;
+
+    [Header("Κοντέρ")]
+    public Speedometer speedometer;
 
     GameManager gameManager;
     float previousTimeScale = 1f;    // η τιμή πριν ανοίξει παράθυρο (0 μετά τον τερματισμό)
@@ -64,12 +69,14 @@ public class PauseMenu : MonoBehaviour
         obstaclesButton.onClick.AddListener(ChangeObstacles);
         settingsButton.onClick.AddListener(OpenSettings);
         difficultyButton.onClick.AddListener(ChangeDifficulty);
+        speedometerButton.onClick.AddListener(ToggleSpeedometer);
         backButton.onClick.AddListener(CloseSettings);
         infoButton.onClick.AddListener(OpenInfoFromPause);
         quitButton.onClick.AddListener(Quit);
         closeInfoButton.onClick.AddListener(CloseInfo);
         ShowObstacles();
         ShowDifficulty();
+        ShowSpeedometer();
     }
 
     void Update()
@@ -148,6 +155,17 @@ public class PauseMenu : MonoBehaviour
     void ShowDifficulty()
     {
         difficultyLabel.text = "Δυσκολία: " + spawner.DifficultyTitle;
+    }
+
+    void ToggleSpeedometer()
+    {
+        speedometer.Toggle();
+        ShowSpeedometer();
+    }
+
+    void ShowSpeedometer()
+    {
+        speedometerLabel.text = "Κοντέρ: " + (speedometer.IsVisible ? "Εμφανές" : "Κρυφό");
     }
 
     void OpenInfoFromIcon()

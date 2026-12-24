@@ -112,6 +112,7 @@ public static class Askisi2Builder
         public EnemyType[] enemies;
         public string music;
         public float baseSpeed;
+        public float kmhPerObstacle = 1f;   // πόσο ανεβαίνει η ταχύτητα με κάθε εμπόδιο
         public float duration;
     }
 
@@ -222,7 +223,7 @@ public static class Askisi2Builder
             obstacles = Askisi2Obstacles.CITY, obstacleBrightness = 0.86f,
             enemies = CITY_ENEMIES,
             music = MUSIC + "Level2_overworld_theme.ogg",
-            baseSpeed = 8f, duration = 60f,
+            baseSpeed = 8f, kmhPerObstacle = 1.5f, duration = 60f,
         },
         // Τα επίπεδα των λόφων με τα αρχικά τους χρώματα (σούρουπο). Έχουν όλα ίδιο μέγεθος και θέση,
         // ώστε στην αρχή να σχηματίζουν ακριβώς την αρχική εικόνα.
@@ -875,6 +876,7 @@ public static class Askisi2Builder
         spawner.coinPrefab = coin;
         spawner.finishPrefab = finish;
         spawner.baseSpeed = theme.baseSpeed;
+        spawner.kmhPerObstacle = theme.kmhPerObstacle;
         spawner.levelDuration = theme.duration;
         spawner.spawnX = VIEW_HALF_WIDTH + 4f;
         foreach (GroundScroll picture in ground) picture.spawner = spawner;
@@ -1223,6 +1225,7 @@ public static class Askisi2Builder
     }
 
     // Κοντέρ κάτω δεξιά, μπροστά από το χώμα: δεν κρύβει ούτε τον διάδρομο ούτε τις οδηγίες χειρισμού.
+    // Στη σκηνή είναι ενεργό και κρύβεται μόνο του όταν αρχίζει το παιχνίδι, αν έτσι λένε οι ρυθμίσεις.
     static void CreateSpeedometer(Transform root, Sprite round, Color panel)
     {
         Vector2 top = new Vector2(0.5f, 1f);
@@ -1282,13 +1285,16 @@ public static class Askisi2Builder
         menu.infoButton = MakeButton(pause, "InfoButton", round, top, new Vector2(0f, -568f), size, "Πληροφορίες", 40);
         menu.quitButton = MakeButton(pause, "QuitButton", round, top, new Vector2(0f, -670f), size, "Έξοδος", 40);
 
-        RectTransform settings = Box(root, "SettingsPanel", round, window, center, Vector2.zero, new Vector2(640f, 396f));
+        RectTransform settings = Box(root, "SettingsPanel", round, window, center, Vector2.zero, new Vector2(640f, 498f));
         menu.settingsPanel = settings.gameObject;
         MakeText(settings, "Title", top, new Vector2(0f, -30f), new Vector2(600f, 100f), 72, TextAlignmentOptions.Center, "ΡΥΘΜΙΣΕΙΣ")
             .fontStyle = FontStyles.Bold;
         menu.difficultyButton = MakeButton(settings, "DifficultyButton", round, top, new Vector2(0f, -160f), size, "Δυσκολία", 40);
         menu.difficultyLabel = menu.difficultyButton.GetComponentInChildren<TextMeshProUGUI>();
-        menu.backButton = MakeButton(settings, "BackButton", round, top, new Vector2(0f, -262f), size, "Πίσω", 40);
+        menu.speedometerButton = MakeButton(settings, "SpeedometerButton", round, top, new Vector2(0f, -262f), size, "Κοντέρ", 40);
+        menu.speedometerLabel = menu.speedometerButton.GetComponentInChildren<TextMeshProUGUI>();
+        menu.speedometer = root.GetComponentInChildren<Speedometer>(true);
+        menu.backButton = MakeButton(settings, "BackButton", round, top, new Vector2(0f, -364f), size, "Πίσω", 40);
 
         RectTransform info = Box(root, "InfoPanel", round, window, center, Vector2.zero, new Vector2(1640f, 1000f));
         menu.infoPanel = info.gameObject;
@@ -1373,8 +1379,7 @@ public static class Askisi2Builder
                "Κάθε πίστα τελειώνει στη σημαία και με Enter ακολουθεί η επόμενη. Μετά την τελευταία " +
                "ξαναρχίζεις από την πρώτη.\n\n" +
                Heading("Ταχύτητα") +
-               "Όσο περνάς εμπόδια, το παιχνίδι γίνεται πιο γρήγορο, ως ένα όριο. Την ταχύτητα τη δείχνει " +
-               "το κοντέρ κάτω δεξιά.";
+               "Ανεβαίνει λίγο με κάθε εμπόδιο που περνάς, ως ένα όριο. Το κοντέρ ανοίγει από τις «Ρυθμίσεις».";
     }
 
     static RectTransform Box(Transform parent, string name, Sprite sprite, Color color, Vector2 anchor, Vector2 position, Vector2 size)

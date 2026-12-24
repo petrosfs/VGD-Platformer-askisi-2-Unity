@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// Κοντέρ ταχύτητας κάτω δεξιά: ημικυκλικό καντράν με βελόνα, η ταχύτητα σε km/h και η δυσκολία.
-/// Μία μονάδα της Unity είναι ένα μέτρο, άρα km/h = μονάδες ανά δευτερόλεπτο * 3,6.
+/// Στην αρχή είναι κρυφό και εμφανίζεται από τις ρυθμίσεις. Η επιλογή αποθηκεύεται στα PlayerPrefs.
 /// </summary>
 public class Speedometer : MonoBehaviour
 {
@@ -18,7 +18,7 @@ public class Speedometer : MonoBehaviour
     [Tooltip("Δευτερόλεπτα που ο αριθμός μένει τονισμένος όταν ανέβει η ταχύτητα.")]
     public float pulseTime = 1f;
 
-    const float KMH = 3.6f;
+    const string VISIBLE_KEY = "Speedometer";
     static readonly Color PULSE_COLOR = new Color(1f, 0.8f, 0.2f);
 
     SpawnManager spawner;
@@ -26,17 +26,41 @@ public class Speedometer : MonoBehaviour
     float shown;     // αυτή που δείχνει η βελόνα
     float pulse;     // 1 μόλις ανέβει η ταχύτητα και σβήνει ως το 0
 
+    public bool IsVisible => gameObject.activeSelf;
+
+    void Awake()
+    {
+        gameObject.SetActive(PlayerPrefs.GetInt(VISIBLE_KEY, 0) == 1);
+    }
+
     void Start()
     {
-        spawner = FindObjectOfType<SpawnManager>();
-        target = shown = spawner.CurrentSpeed() * KMH;
+        ShowCurrentSpeed();
+    }
+
+    /// <summary>Εμφανίζει ή κρύβει το κοντέρ. Το καλεί το μενού, και λειτουργεί και όσο είναι κρυφό.</summary>
+    public void Toggle()
+    {
+        bool visible = !IsVisible;
+        PlayerPrefs.SetInt(VISIBLE_KEY, visible ? 1 : 0);
+        PlayerPrefs.Save();
+        gameObject.SetActive(visible);
+        if (visible) ShowCurrentSpeed();
+    }
+
+    // Κατευθείαν στην τωρινή ταχύτητα, χωρίς κίνηση της βελόνας και χωρίς τονισμό.
+    void ShowCurrentSpeed()
+    {
+        if (spawner == null) spawner = FindObjectOfType<SpawnManager>();
+        target = shown = spawner.CurrentSpeed() * SpawnManager.KMH;
+        pulse = 0f;
         Show();
     }
 
     // Όλα κινούνται με Time.deltaTime, που είναι 0 στην παύση και μετά τον τερματισμό: το κοντέρ σταματά μόνο του.
     void Update()
     {
-        float speed = spawner.CurrentSpeed() * KMH;
+        float speed = spawner.CurrentSpeed() * SpawnManager.KMH;
         if (speed > target) pulse = 1f;
         target = speed;
 
