@@ -12,8 +12,9 @@ public static class LevelProgress
     /// <summary>Σταθερό πλήθος νομισμάτων κάθε πίστας, ίδιο σε όλες τις δυσκολίες.</summary>
     public static readonly int[] COIN_TOTALS = { 60, 70, 75, 80 };
 
-    const int LEVEL3_PERCENT = 75;
-    const int LEVEL4_PERCENT = 80;
+    /// <summary>Πόσα νομίσματα χρειάζονται στις πίστες 1, 2 και 3. Η 3η πίστα ζητά τα δύο πρώτα, η 4η και τα τρία.</summary>
+    static readonly int[] COINS_NEEDED = { 53, 60, 65 };
+
     const string BEST_KEY = "BestCoins_";
 
     public static string FirstLevel => LEVELS[0];
@@ -36,13 +37,8 @@ public static class LevelProgress
         int index = System.Array.IndexOf(LEVELS, level);
         if (index < 2) return true;
 
-        int percent = index == 2 ? LEVEL3_PERCENT : LEVEL4_PERCENT;
         for (int i = 0; i < index; i++)
-        {
-            // Σύγκριση με ακέραιους, άρα χωρίς στρογγύλεμα.
-            int best = PlayerPrefs.GetInt(BEST_KEY + LEVELS[i], 0);
-            if (best * 100 < percent * COIN_TOTALS[i]) return false;
-        }
+            if (PlayerPrefs.GetInt(BEST_KEY + LEVELS[i], 0) < COINS_NEEDED[i]) return false;
         return true;
     }
 }
