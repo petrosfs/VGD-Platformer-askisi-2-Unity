@@ -47,6 +47,9 @@ public class PlayerController : MonoBehaviour
     const float TOLERANCE = 0.05f;    // μικρότερη επικάλυψη από αυτήν δεν μετράει ως χτύπημα
     const float BLINK_TIME = 0.1f;    // πόσο κρατά κάθε λευκή λάμψη και πόσο το κενό ανάμεσα
 
+    const float STUMBLE_START = 0.1f; // το σκουντούφλημα αρχίζει εκεί που το σώμα γέρνει ήδη, για να φαίνεται αμέσως
+    const string RUNS_WHEN_HIT_KEY = "RunsWhenHit";
+
     static readonly Collider[] nearby = new Collider[8];
 
     Rigidbody playerRb;
@@ -61,6 +64,22 @@ public class PlayerController : MonoBehaviour
     Renderer[] bodyRenderers;
     MaterialPropertyBlock whiteGlow;
     bool glowing;
+
+    /// <summary>Στο χτύπημα από εχθρό: false σκουντουφλά με όλο το σώμα, true τα πόδια συνεχίζουν να τρέχουν.</summary>
+    public bool RunsWhenHit { get; private set; }
+
+    void Awake()
+    {
+        RunsWhenHit = PlayerPrefs.GetInt(RUNS_WHEN_HIT_KEY, 0) == 1;
+    }
+
+    /// <summary>Αλλάζει την κίνηση του χτυπήματος. Το καλεί το μενού και ισχύει από το επόμενο χτύπημα.</summary>
+    public void ChangeHitReaction()
+    {
+        RunsWhenHit = !RunsWhenHit;
+        PlayerPrefs.SetInt(RUNS_WHEN_HIT_KEY, RunsWhenHit ? 1 : 0);
+        PlayerPrefs.Save();
+    }
 
     void Start()
     {
@@ -349,7 +368,8 @@ public class PlayerController : MonoBehaviour
 
         if (livesLeft > 0)
         {
-            playerAnim.SetTrigger("Hit_trig");
+            if (RunsWhenHit) playerAnim.SetTrigger("Hit_trig");
+            else playerAnim.Play("Hit", 0, STUMBLE_START);
             if (hitParticle != null) hitParticle.Play();
             playerAudio.PlayOneShot(enemyHitSound, 1f);
         }

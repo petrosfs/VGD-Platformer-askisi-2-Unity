@@ -29,6 +29,8 @@ public class PauseMenu : MonoBehaviour
     public TextMeshProUGUI difficultyLabel;
     public Button speedometerButton;
     public TextMeshProUGUI speedometerLabel;
+    public Button hitButton;
+    public TextMeshProUGUI hitLabel;
     public Button backButton;
     public Button infoButton;
     public Button quitButton;
@@ -39,6 +41,9 @@ public class PauseMenu : MonoBehaviour
 
     [Header("Κοντέρ")]
     public Speedometer speedometer;
+
+    [Header("Χτύπημα από εχθρό")]
+    public PlayerController player;
 
     GameManager gameManager;
     float previousTimeScale = 1f;    // η τιμή πριν ανοίξει παράθυρο (0 μετά τον τερματισμό)
@@ -70,6 +75,7 @@ public class PauseMenu : MonoBehaviour
         settingsButton.onClick.AddListener(OpenSettings);
         difficultyButton.onClick.AddListener(ChangeDifficulty);
         speedometerButton.onClick.AddListener(ToggleSpeedometer);
+        hitButton.onClick.AddListener(ChangeHitReaction);
         backButton.onClick.AddListener(CloseSettings);
         infoButton.onClick.AddListener(OpenInfoFromPause);
         quitButton.onClick.AddListener(Quit);
@@ -77,6 +83,7 @@ public class PauseMenu : MonoBehaviour
         ShowObstacles();
         ShowDifficulty();
         ShowSpeedometer();
+        ShowHitReaction();
     }
 
     void Update()
@@ -166,6 +173,17 @@ public class PauseMenu : MonoBehaviour
     void ShowSpeedometer()
     {
         speedometerLabel.text = "Κοντέρ: " + (speedometer.IsVisible ? "Εμφανές" : "Κρυφό");
+    }
+
+    void ChangeHitReaction()
+    {
+        player.ChangeHitReaction();
+        ShowHitReaction();
+    }
+
+    void ShowHitReaction()
+    {
+        hitLabel.text = "Χτύπημα: " + (player.RunsWhenHit ? "Στο τρέξιμο" : "Σκουντούφλημα");
     }
 
     void OpenInfoFromIcon()

@@ -438,8 +438,8 @@ public static class Askisi2Builder
     /// Run (αρχική) → Jump (Jump_trig) → InAir → Land (Grounded_b) → Run.
     /// Run → InAir όταν χάσει το έδαφος (π.χ. πέφτει από πλατφόρμα).
     /// Any State → Death (Death_b).
-    /// Το χτύπημα από εχθρό (Hit_trig, bonus 1) είναι σε δεύτερο layer για όλο το σώμα εκτός από τα πόδια, που
-    /// συνεχίζουν το τρέξιμο ή το άλμα.
+    /// Χτύπημα από εχθρό (bonus 1), ανάλογα με τη ρύθμιση: η κατάσταση Hit, όπου ο παίκτης σκουντουφλά με όλο το
+    /// σώμα, ή το δεύτερο layer (Hit_trig), όπου τα πόδια συνεχίζουν το τρέξιμο ή το άλμα.
     /// </summary>
     static AnimatorController CreatePlayerController()
     {
@@ -463,6 +463,7 @@ public static class Askisi2Builder
         AnimatorState jump = AddState(sm, "Jump", Clip(CHARACTER, "Jump"), new Vector3(550, 0));
         AnimatorState inAir = AddState(sm, "InAir", Clip(CHARACTER, "Jump_Idle"), new Vector3(550, 120));
         AnimatorState land = AddState(sm, "Land", Clip(CHARACTER, "Jump_Land"), new Vector3(300, 120));
+        AnimatorState hit = AddState(sm, "Hit", Clip(CHARACTER, "HitReact"), new Vector3(50, 200));
         AnimatorState death = AddState(sm, "Death", Clip(CHARACTER, "Death"), new Vector3(300, 260));
         sm.defaultState = run;
         jump.speed = land.speed = JUMP_CLIP_SPEED;
@@ -477,6 +478,14 @@ public static class Askisi2Builder
 
         // Πτώση από πλατφόρμα χωρίς άλμα
         AddTransition(run, inAir, 0.1f).AddCondition(AnimatorConditionMode.IfNot, 0, "Grounded_b");
+
+        // Σκουντούφλημα. Την κατάσταση Hit την ξεκινά ο PlayerController με Play: ένα trigger θα περίμενε να τελειώσει
+        // η μετάβαση που ήδη τρέχει (π.χ. στην προσγείωση) και το χτύπημα θα φαινόταν αργότερα από την επαφή.
+        AddTransition(hit, jump, 0.05f).AddCondition(AnimatorConditionMode.If, 0, "Jump_trig");
+        AnimatorStateTransition hitToRun = AddTransition(hit, run, 0.1f, 0.8f);
+        hitToRun.AddCondition(AnimatorConditionMode.If, 0, "Grounded_b");
+        hitToRun.interruptionSource = TransitionInterruptionSource.Destination;    // το άλμα δεν περιμένει να τελειώσει
+        AddTransition(hit, inAir, 0.1f, 0.8f).AddCondition(AnimatorConditionMode.IfNot, 0, "Grounded_b");
 
         AddHitLayer(ac);
 
@@ -494,7 +503,7 @@ public static class Askisi2Builder
     }
 
     /// <summary>
-    /// Δεύτερο layer για το χτύπημα από εχθρό. Στην κατάσταση None δεν κάνει τίποτα και φαίνεται μόνο το πρώτο layer.
+    /// Δεύτερο layer για το χτύπημα «Στο τρέξιμο». Στην κατάσταση None δεν κάνει τίποτα και φαίνεται μόνο το πρώτο layer.
     /// </summary>
     static void AddHitLayer(AnimatorController ac)
     {
@@ -937,6 +946,7 @@ public static class Askisi2Builder
         spawner.spawnX = VIEW_HALF_WIDTH + 4f;
         foreach (GroundScroll picture in ground) picture.spawner = spawner;
         manager.pauseMenu.spawner = spawner;
+        manager.pauseMenu.player = player.GetComponent<PlayerController>();
 
         string path = SCENES + theme.sceneName + ".unity";
         EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), path);
@@ -1344,7 +1354,7 @@ public static class Askisi2Builder
         menu.infoButton = MakeButton(pause, "InfoButton", round, top, new Vector2(0f, -568f), size, "Πληροφορίες", 40);
         menu.quitButton = MakeButton(pause, "QuitButton", round, top, new Vector2(0f, -670f), size, "Έξοδος", 40);
 
-        RectTransform settings = Box(root, "SettingsPanel", round, window, center, Vector2.zero, new Vector2(640f, 498f));
+        RectTransform settings = Box(root, "SettingsPanel", round, window, center, Vector2.zero, new Vector2(640f, 600f));
         menu.settingsPanel = settings.gameObject;
         MakeText(settings, "Title", top, new Vector2(0f, -30f), new Vector2(600f, 100f), 72, TextAlignmentOptions.Center, "ΡΥΘΜΙΣΕΙΣ")
             .fontStyle = FontStyles.Bold;
@@ -1353,7 +1363,9 @@ public static class Askisi2Builder
         menu.speedometerButton = MakeButton(settings, "SpeedometerButton", round, top, new Vector2(0f, -262f), size, "Κοντέρ", 40);
         menu.speedometerLabel = menu.speedometerButton.GetComponentInChildren<TextMeshProUGUI>();
         menu.speedometer = root.GetComponentInChildren<Speedometer>(true);
-        menu.backButton = MakeButton(settings, "BackButton", round, top, new Vector2(0f, -364f), size, "Πίσω", 40);
+        menu.hitButton = MakeButton(settings, "HitButton", round, top, new Vector2(0f, -364f), size, "Χτύπημα", 36);
+        menu.hitLabel = menu.hitButton.GetComponentInChildren<TextMeshProUGUI>();
+        menu.backButton = MakeButton(settings, "BackButton", round, top, new Vector2(0f, -466f), size, "Πίσω", 40);
 
         RectTransform info = Box(root, "InfoPanel", round, window, center, Vector2.zero, new Vector2(1640f, 1000f));
         menu.infoPanel = info.gameObject;
