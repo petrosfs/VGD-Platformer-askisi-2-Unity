@@ -15,7 +15,7 @@ public class Difficulty
 {
     public string title;
     public float speedBonus;            // προστίθεται στην αρχική ταχύτητα της πίστας
-    public float maxSpeed;
+    public float kmhPerObstacle;        // πόσα km/h ανεβαίνει η ταχύτητα με κάθε εμπόδιο που περνά ο παίκτης
     public float spawnInterval;         // δευτερόλεπτα ανάμεσα σε δύο αντικείμενα
 
     // Πόσα στα 10 αντικείμενα είναι από κάθε είδος. Τα υπόλοιπα είναι πλατφόρμες.
@@ -51,15 +51,15 @@ public class SpawnManager : MonoBehaviour
 
     [Header("Ταχύτητα και δυσκολία (Εργαστήριο 6)")]
     public float baseSpeed = 8f;
-    [Tooltip("Πόσα km/h ανεβαίνει η ταχύτητα με κάθε εμπόδιο που περνά ο παίκτης.")]
-    public float kmhPerObstacle = 1f;
+    [Tooltip("Πολλαπλασιαστής της πίστας για το kmhPerObstacle της δυσκολίας, π.χ. με 1,5 η ταχύτητα ανεβαίνει μιάμιση φορά πιο γρήγορα.")]
+    public float speedUpFactor = 1f;
     public Difficulty[] difficulties =
     {
-        new Difficulty { title = "Εύκολο", speedBonus = 0f, maxSpeed = 11f,
+        new Difficulty { title = "Εύκολο", speedBonus = 0f, kmhPerObstacle = 0.8f,
                          spawnInterval = 1.7f, obstacleChance = 3, enemyChance = 1, flyerChance = 1, coinChance = 2 },
-        new Difficulty { title = "Κανονικό", speedBonus = 1f, maxSpeed = 13f,
+        new Difficulty { title = "Κανονικό", speedBonus = 1f, kmhPerObstacle = 1f,
                          spawnInterval = 1.6f, obstacleChance = 4, enemyChance = 1, flyerChance = 2, coinChance = 1 },
-        new Difficulty { title = "Δύσκολο", speedBonus = 2f, maxSpeed = 15f,
+        new Difficulty { title = "Δύσκολο", speedBonus = 2f, kmhPerObstacle = 1.2f,
                          spawnInterval = 1.45f, obstacleChance = 5, enemyChance = 1, flyerChance = 2, coinChance = 0 },
     };
 
@@ -115,6 +115,7 @@ public class SpawnManager : MonoBehaviour
     int openingIndex;    // πόσα από το OPENING έχουν βγει
     int coinTotal;       // πόσα νομίσματα βγάζει συνολικά η πίστα
     int coinsSpawned;
+    float gainedKmh;     // πόσο έχει ανέβει η ταχύτητα από τα εμπόδια ως τώρα
     float lastSpawnTime;
     float elapsed;
     bool finishSpawned;
@@ -156,13 +157,21 @@ public class SpawnManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Ταχύτητα με κανόνα, όπως στο Εργαστήριο 6: με κάθε εμπόδιο που περνά ο παίκτης ανεβαίνει
-    /// κατά kmhPerObstacle, ως το maxSpeed της δυσκολίας.
+    /// Ταχύτητα με κανόνα, όπως στο Εργαστήριο 6: η αρχική της πίστας, το bonus της δυσκολίας και όσα
+    /// κέρδισε ο παίκτης από τα εμπόδια. Δεν έχει όριο, οπότε ανεβαίνει ως το τέλος της πίστας.
     /// </summary>
     public float CurrentSpeed()
     {
-        float increase = gameManager.ObstaclesPassed * kmhPerObstacle / KMH;
-        return Mathf.Min(baseSpeed + Current.speedBonus + increase, Current.maxSpeed);
+        return baseSpeed + Current.speedBonus + gainedKmh / KMH;
+    }
+
+    /// <summary>
+    /// Καλείται για κάθε εμπόδιο που περνά ο παίκτης. Αν αλλάξει η δυσκολία στη μέση της πίστας, όσα έχει ήδη
+    /// κερδίσει μένουν ίδια και το νέο βήμα μετρά από το επόμενο εμπόδιο.
+    /// </summary>
+    public void ObstaclePassed()
+    {
+        gainedKmh += Current.kmhPerObstacle * speedUpFactor;
     }
 
     void SpawnNext()

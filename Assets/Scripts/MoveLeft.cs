@@ -43,7 +43,7 @@ public class MoveLeft : MonoBehaviour
         if (countAsObstacle && !counted && gameManager != null && transform.position.x < gameManager.PlayerX)
         {
             counted = true;
-            gameManager.ObstaclePassed();
+            spawner.ObstaclePassed();
         }
 
         if (destroyOutOfBounds && transform.position.x < LeftBound())

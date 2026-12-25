@@ -119,7 +119,7 @@ public static class Askisi2Builder
         public EnemyType[] enemies;
         public string music;
         public float baseSpeed;
-        public float kmhPerObstacle = 1f;   // πόσο ανεβαίνει η ταχύτητα με κάθε εμπόδιο
+        public float speedUpFactor = 1f;    // πολλαπλασιαστής για το πόσο ανεβαίνει η ταχύτητα με κάθε εμπόδιο
         public float duration;
     }
 
@@ -230,7 +230,7 @@ public static class Askisi2Builder
             obstacles = Askisi2Obstacles.CITY, obstacleBrightness = 0.86f,
             enemies = CITY_ENEMIES,
             music = MUSIC + "Level2_overworld_theme.ogg",
-            baseSpeed = 9f, kmhPerObstacle = 1.5f, duration = 60f,
+            baseSpeed = 9f, speedUpFactor = 1.5f, duration = 60f,
         },
         // Τα επίπεδα των λόφων με τα αρχικά τους χρώματα (σούρουπο). Έχουν όλα ίδιο μέγεθος και θέση,
         // ώστε στην αρχή να σχηματίζουν ακριβώς την αρχική εικόνα.
@@ -258,7 +258,7 @@ public static class Askisi2Builder
             obstacles = Askisi2Obstacles.HILLS, obstacleBrightness = 0.9f, leaves = "77853A",
             enemies = HILLS_ENEMIES,
             music = MUSIC + "Level1_flowerbed_fields.ogg",
-            baseSpeed = 9.5f, duration = 65f,
+            baseSpeed = 9.5f, speedUpFactor = 1.5f, duration = 65f,
         },
         new Theme
         {
@@ -277,7 +277,7 @@ public static class Askisi2Builder
             obstacles = Askisi2Obstacles.CITY, obstacleBrightness = 0.88f,
             enemies = CITY_ENEMIES,
             music = MUSIC + "Level2_overworld_theme.ogg",
-            baseSpeed = 10f, duration = 70f,
+            baseSpeed = 10f, speedUpFactor = 1.6f, duration = 70f,
         },
     };
 
@@ -954,7 +954,7 @@ public static class Askisi2Builder
         spawner.coinPrefab = coin;
         spawner.finishPrefab = finish;
         spawner.baseSpeed = theme.baseSpeed;
-        spawner.kmhPerObstacle = theme.kmhPerObstacle;
+        spawner.speedUpFactor = theme.speedUpFactor;
         spawner.levelDuration = theme.duration;
         spawner.spawnX = VIEW_HALF_WIDTH + 4f;
         foreach (GroundScroll picture in ground) picture.spawner = spawner;
@@ -1448,8 +1448,8 @@ public static class Askisi2Builder
                "όσες ζωές κι αν έχεις. Στο μενού παύσης (Esc) διαλέγεις ποια θα βγαίνουν: της πίστας, παγίδες ή " +
                "τύπου Mario.\n\n" +
                Heading("Δυσκολία") +
-               "Εύκολο, Κανονικό ή Δύσκολο: Esc και μετά «Ρυθμίσεις». Όσο πιο δύσκολο, τόσο πιο γρήγορα τρέχεις " +
-               "και τόσο πιο πολλά εμπόδια βγαίνουν.";
+               "Εύκολο, Κανονικό ή Δύσκολο: Esc και μετά «Ρυθμίσεις». Όσο πιο δύσκολο, τόσο πιο γρήγορα τρέχεις, " +
+               "τόσο πιο πολύ ανεβαίνει η ταχύτητα με κάθε εμπόδιο και τόσο πιο πολλά εμπόδια βγαίνουν.";
     }
 
     static string InfoRight()
@@ -1468,7 +1468,8 @@ public static class Askisi2Builder
                "τις τρεις προηγούμενες. Μετρά η καλύτερη προσπάθεια που έφτασε στη σημαία. Αν η επόμενη είναι " +
                "κλειστή, ξαναρχίζεις από την πρώτη.\n\n" +
                Heading("Ταχύτητα") +
-               "Ανεβαίνει λίγο με κάθε εμπόδιο που περνάς, ως ένα όριο. Το κοντέρ ανοίγει από τις «Ρυθμίσεις».";
+               "Ανεβαίνει λίγο με κάθε εμπόδιο που περνάς, ως το τέλος της πίστας. Το κοντέρ ανοίγει " +
+               "από τις «Ρυθμίσεις».";
     }
 
     static RectTransform Box(Transform parent, string name, Sprite sprite, Color color, Vector2 anchor, Vector2 position, Vector2 size)

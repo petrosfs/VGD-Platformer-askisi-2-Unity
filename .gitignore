@@ -23,6 +23,7 @@
 *.mdb
 *.opendb
 *.VC.db
+UpgradeLog*.htm
 *.pidb.meta
 *.pdb.meta
 *.mdb.meta

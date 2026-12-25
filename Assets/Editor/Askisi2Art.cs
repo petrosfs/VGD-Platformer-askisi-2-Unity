@@ -190,7 +190,7 @@ public static class Askisi2Art
         CreateDial();
     }
 
-    // Καντράν του κοντέρ: ημικύκλιο από πράσινο σε κόκκινο με μία γραμμή ανά 10 km/h, και χωριστά η βελόνα.
+    // Καντράν του κοντέρ: ημικύκλιο από πράσινο σε κόκκινο με μία γραμμή ανά 20 km/h (ως το dialMax = 120 του Speedometer), και χωριστά η βελόνα.
     static void CreateDial()
     {
         const float CX = 200f, CY = 16f, OUTER = 190f, INNER = 158f;

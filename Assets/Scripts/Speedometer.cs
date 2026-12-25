@@ -12,7 +12,7 @@ public class Speedometer : MonoBehaviour
     public TextMeshProUGUI difficultyText;
 
     [Tooltip("Η ένδειξη στο δεξί άκρο του καντράν (km/h).")]
-    public float dialMax = 60f;
+    public float dialMax = 120f;
     [Tooltip("Πόσα km/h αλλάζει η ένδειξη σε ένα δευτερόλεπτο, ώστε η βελόνα να κινείται ομαλά.")]
     public float needleSpeed = 8f;
     [Tooltip("Δευτερόλεπτα που ο αριθμός μένει τονισμένος όταν ανέβει η ταχύτητα.")]

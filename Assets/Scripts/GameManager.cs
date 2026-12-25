@@ -49,7 +49,6 @@ public class GameManager : MonoBehaviour
     public bool IsRunning => !gameOver && !finished;
     // Με ανοιχτό μενού τα πλήκτρα του παιχνιδιού (Space, R, Enter) δεν μετράνε.
     public bool InputBlocked => pauseMenu != null && pauseMenu.BlocksInput;
-    public int ObstaclesPassed { get; private set; }
     public float PlayerX => player != null ? player.position.x : 0f;
 
     bool NextIsOpen => !isLastLevel && LevelProgress.IsUnlocked(nextSceneName);
@@ -99,11 +98,6 @@ public class GameManager : MonoBehaviour
         UpdateUI();
         if (lives > 0) ShowMessage("Ουχ! Έμειναν " + lives + (lives == 1 ? " ζωή" : " ζωές"));
         return lives;
-    }
-
-    public void ObstaclePassed()
-    {
-        ObstaclesPassed++;
     }
 
     public void SetProgress(float progress)
