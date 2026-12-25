@@ -1285,7 +1285,7 @@ public static class Askisi2Builder
         // Οδηγίες χειρισμού κάτω
         RectTransform helpBox = Box(root, "ControlsPanel", round, panel, new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(1170f, 58f));
         TextMeshProUGUI help = MakeText(helpBox, "ControlsText", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1160f, 50f),
-                                    30, TextAlignmentOptions.Center, "Space: άλμα    Esc: παύση    R: επανεκκίνηση (μετά το τέλος)    Enter: επόμενη πίστα");
+                                    30, TextAlignmentOptions.Center, "Space: άλμα    Esc: παύση    R: επανεκκίνηση (μετά το τέλος)    Enter: συνέχεια");
         help.color = new Color(1f, 1f, 1f, 0.95f);
         CreateSpeedometer(root, round, panel);
 
