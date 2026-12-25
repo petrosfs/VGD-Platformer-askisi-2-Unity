@@ -5,7 +5,8 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// Κατάσταση του παιχνιδιού και UI (ερωτήματα 5, 6, 7 και bonus 1, 2).
 /// Κρατά νομίσματα, ζωές και εμπόδια που πέρασε ο παίκτης, και ενημερώνει τα κείμενα TextMeshPro.
-/// - Game Over: όλα σταματούν (τα MoveLeft και το SpawnManager ρωτούν το IsRunning).
+/// - Game Over: όλα σταματούν (τα MoveLeft και το SpawnManager ρωτούν το IsRunning). Το παράθυρο βγαίνει λίγο
+///   αργότερα, αφού πέσει ο παίκτης.
 /// - Τερματισμός: Time.timeScale = 0 (το παιχνίδι «παγώνει») και μήνυμα στο Console.
 /// - Επόμενη πίστα με SceneManager.LoadScene (Εργαστήριο 6), αν είναι ανοιχτή (LevelProgress).
 /// </summary>
@@ -41,6 +42,9 @@ public class GameManager : MonoBehaviour
 
     [Header("Μενού")]
     public PauseMenu pauseMenu;
+
+    // Πόσα δευτερόλεπτα μετά την επαφή βγαίνει το παράθυρο GAME OVER, ώστε να φαίνεται ολόκληρη η πτώση.
+    const float GAME_OVER_DELAY = 1.2f;
 
     public bool IsRunning => !gameOver && !finished;
     // Με ανοιχτό μενού τα πλήκτρα του παιχνιδιού (Space, R, Enter) δεν μετράνε.
@@ -118,6 +122,12 @@ public class GameManager : MonoBehaviour
         if (musicSource != null) musicSource.Stop();
         if (effectsSource != null && gameOverSound != null) effectsSource.PlayOneShot(gameOverSound);
 
+        // Το Invoke μετρά χρόνο παιχνιδιού: αν ανοίξει το «i», περιμένει να κλείσει. Το R δουλεύει αμέσως.
+        Invoke(nameof(ShowGameOver), GAME_OVER_DELAY);
+    }
+
+    void ShowGameOver()
+    {
         ShowEnd("GAME OVER\n<size=50%>Νομίσματα: " + coins + "\nR: επανεκκίνηση</size>");
     }
 
