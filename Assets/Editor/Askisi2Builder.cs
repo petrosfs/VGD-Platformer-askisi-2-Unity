@@ -949,7 +949,8 @@ public static class Askisi2Builder
         manager.pauseMenu.player = player.GetComponent<PlayerController>();
 
         string path = SCENES + theme.sceneName + ".unity";
-        // Η Level2 στήνεται με το χέρι στον Editor: ανανεώνονται τα prefabs και τα υλικά της, αλλά όχι η σκηνή.
+        // Η Level2 στήθηκε με το χέρι στον Editor, ως αντίγραφο της Level1: ανανεώνονται τα prefabs και τα
+        // υλικά της, αλλά όχι η σκηνή.
         if (theme.sceneName != "Level2") EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), path);
         return path;
     }

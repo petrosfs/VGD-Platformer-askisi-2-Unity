@@ -8,8 +8,9 @@
 3. Το πρώτο άνοιγμα φτιάχνει τον φάκελο `Library` (μερικά λεπτά).
 4. Άνοιγμα `Assets/Scenes/Level1` και Play.
 
-Τα prefabs, οι Animator Controllers και οι σκηνές `Level1` ως `Level4` υπάρχουν ήδη στο repo. Το μενού
-**Askisi2 → Build All Levels** τα ξαναφτιάχνει από την αρχή (χρειάζεται μόνο αν αλλάξει το builder).
+Τα prefabs, οι Animator Controllers και οι σκηνές `Level1` ως `Level4` υπάρχουν ήδη στο repo. Η `Level2` στήθηκε μέσα
+στον Editor, ως αντίγραφο της `Level1`. Το μενού **Askisi2 → Build All Levels** ξαναφτιάχνει τα υπόλοιπα από την αρχή,
+χωρίς να πειράζει τη σκηνή `Level2` (χρειάζεται μόνο αν αλλάξει το builder).
 
 ## Χειρισμός
 | Πλήκτρο | Ενέργεια |
@@ -79,7 +80,7 @@
 
 ## Δομή
 - `Assets/Scripts` — λογική παιχνιδιού: `PlayerController`, `GameManager`, `SpawnManager`, `MoveLeft`, `RepeatBackground`, `Enemy`, `Coin`, `BlobShadow`, `GroundScroll`, `PauseMenu`, `FpsCounter`, `Speedometer`, `Hover`, `LevelProgress`.
-- `Assets/Editor/Askisi2Builder.cs` — φτιάχνει prefabs, Animator Controllers και σκηνές· το `Askisi2Obstacles.cs` τα εμπόδια και το `Askisi2Art.cs` τις εικόνες.
+- `Assets/Editor/Askisi2Builder.cs` — φτιάχνει prefabs, Animator Controllers και τις σκηνές εκτός από τη `Level2`· το `Askisi2Obstacles.cs` τα εμπόδια και το `Askisi2Art.cs` τις εικόνες.
 - `Assets/Game` — prefabs, υλικά, meshes, εικόνες και Animator Controllers που παράγει το builder.
 - `Assets/ThirdParty` — μοντέλα, εικόνες και ήχοι CC0 (βλ. `CREDITS.md`).
 
