@@ -437,7 +437,7 @@ public static class Askisi2Builder
     /// <summary>
     /// Run (αρχική) → Jump (Jump_trig) → InAir → Land (Grounded_b) → Run.
     /// Run → InAir όταν χάσει το έδαφος (π.χ. πέφτει από πλατφόρμα).
-    /// Any State → Death (Death_b).
+    /// Any State → Death ή DeathForward (Death_b και DeathType_int 1 ή 2).
     /// Χτύπημα από εχθρό (bonus 1), ανάλογα με τη ρύθμιση: η κατάσταση Hit, όπου ο παίκτης σκουντουφλά με όλο το
     /// σώμα, ή το δεύτερο layer (Hit_trig), όπου τα πόδια συνεχίζουν το τρέξιμο ή το άλμα.
     /// </summary>
@@ -451,6 +451,7 @@ public static class Askisi2Builder
         ac.AddParameter("Hit_trig", AnimatorControllerParameterType.Trigger);
         ac.AddParameter("Grounded_b", AnimatorControllerParameterType.Bool);
         ac.AddParameter("Death_b", AnimatorControllerParameterType.Bool);
+        ac.AddParameter("DeathType_int", AnimatorControllerParameterType.Int);
 
         // Ο παίκτης ξεκινά πάνω στο έδαφος.
         AnimatorControllerParameter[] parameters = ac.parameters;
@@ -465,6 +466,7 @@ public static class Askisi2Builder
         AnimatorState land = AddState(sm, "Land", Clip(CHARACTER, "Jump_Land"), new Vector3(300, 120));
         AnimatorState hit = AddState(sm, "Hit", Clip(CHARACTER, "HitReact"), new Vector3(50, 200));
         AnimatorState death = AddState(sm, "Death", Clip(CHARACTER, "Death"), new Vector3(300, 260));
+        AnimatorState deathForward = AddState(sm, "DeathForward", Load<AnimationClip>(ANIMATION + "DeathForward.anim"), new Vector3(550, 260));
         sm.defaultState = run;
         jump.speed = land.speed = JUMP_CLIP_SPEED;
 
@@ -489,17 +491,28 @@ public static class Askisi2Builder
 
         AddHitLayer(ac);
 
-        // Θάνατος: το clip δεν επαναλαμβάνεται και η κατάσταση δεν έχει έξοδο, οπότε ο παίκτης μένει πεσμένος
-        // στο τελευταίο καρέ. Με το offset αρχίζει εκεί που λυγίζει, ώστε να φαίνεται αμέσως στη σύγκρουση.
-        AnimatorStateTransition toDeath = sm.AddAnyStateTransition(death);
-        toDeath.hasExitTime = false;
-        toDeath.duration = 0f;
-        toDeath.offset = 0.13f;
-        toDeath.canTransitionToSelf = false;
-        toDeath.AddCondition(AnimatorConditionMode.If, 0, "Death_b");
+        // Θάνατος: 1 από εμπόδιο (πέφτει ανάσκελα), 2 από εχθρό (πέφτει μπροστά). Με το offset το πρώτο clip αρχίζει
+        // εκεί που λυγίζει, ώστε να φαίνεται αμέσως στη σύγκρουση.
+        AddDeath(sm, death, 1, 0.13f);
+        AddDeath(sm, deathForward, 2, 0f);
 
         EditorUtility.SetDirty(ac);
         return ac;
+    }
+
+    /// <summary>
+    /// Any State → θάνατος. Το clip δεν επαναλαμβάνεται και η κατάσταση δεν έχει έξοδο, οπότε ο παίκτης μένει
+    /// πεσμένος στο τελευταίο καρέ.
+    /// </summary>
+    static void AddDeath(AnimatorStateMachine sm, AnimatorState death, int type, float offset)
+    {
+        AnimatorStateTransition t = sm.AddAnyStateTransition(death);
+        t.hasExitTime = false;
+        t.duration = 0f;
+        t.offset = offset;
+        t.canTransitionToSelf = false;
+        t.AddCondition(AnimatorConditionMode.If, 0, "Death_b");
+        t.AddCondition(AnimatorConditionMode.Equals, type, "DeathType_int");
     }
 
     /// <summary>

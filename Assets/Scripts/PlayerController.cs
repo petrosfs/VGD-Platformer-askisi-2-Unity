@@ -56,6 +56,12 @@ public class PlayerController : MonoBehaviour
     const float STUMBLE_START = 0.1f; // το σκουντούφλημα αρχίζει εκεί που το σώμα γέρνει ήδη, για να φαίνεται αμέσως
     const string RUNS_WHEN_HIT_KEY = "RunsWhenHit";
 
+    // Τιμές του DeathType_int στον Animator
+    const int DEATH_BY_OBSTACLE = 1;  // πέφτει ανάσκελα
+    const int DEATH_BY_ENEMY = 2;     // σκοντάφτει και πέφτει μπροστά
+    const float DEATH_START = 0.13f;  // το πρώτο clip αρχίζει εκεί που το σώμα λυγίζει ήδη
+    const float BODY_DEPTH = 1.8f;    // πόσο πιο κοντά στην κάμερα πέφτει, για να μην μπλέκεται με το εμπόδιο
+
     static readonly Collider[] nearby = new Collider[8];
 
     Rigidbody playerRb;
@@ -156,6 +162,9 @@ public class PlayerController : MonoBehaviour
 
         StopAtPlatform();
         ReturnHome();
+
+        // Το σώμα που πέφτει μετά το Game Over σταματά ακριβώς στο έδαφος (y = 0), χωρίς να βυθιστεί για μια στιγμή.
+        if (!gameManager.IsRunning && playerRb.position.y > 0f && NextHeight() < 0f) SetNextHeight(0f);
     }
 
     // LateUpdate: οι πλατφόρμες έχουν ήδη κινηθεί (Update), άρα διορθώνουμε πριν σχεδιαστεί το καρέ.
@@ -301,12 +310,19 @@ public class PlayerController : MonoBehaviour
         if (Front(platform) > x + body.radius + 0.01f || Back(platform) <= x) return;
 
         float feet = playerRb.position.y;
-        float next = feet + (playerRb.velocity.y + Physics.gravity.y * Time.fixedDeltaTime) * Time.fixedDeltaTime;
+        float next = NextHeight();
         float top = Top(platform);
         float under = Bottom(platform) - body.height;    // ύψος ποδιών όταν το κεφάλι ακουμπά από κάτω
 
         if (feet > top - TOLERANCE && next < top) SetNextHeight(top);
         else if (feet < under + TOLERANCE && next > under) SetNextHeight(under);
+    }
+
+    /// <summary>Το ύψος που θα έχουν τα πόδια στο επόμενο βήμα της φυσικής, αν δεν βρουν κάτι.</summary>
+    float NextHeight()
+    {
+        float speed = playerRb.velocity.y + Physics.gravity.y * Time.fixedDeltaTime;
+        return playerRb.position.y + speed * Time.fixedDeltaTime;
     }
 
     /// <summary>Δίνει την κάθετη ταχύτητα που φέρνει τα πόδια στο ύψος y στο επόμενο βήμα της φυσικής.</summary>
@@ -342,7 +358,12 @@ public class PlayerController : MonoBehaviour
         if (collision.gameObject.CompareTag("Obstacle") && gameManager.IsRunning)
         {
             Debug.Log("Σύγκρουση με εμπόδιο: " + collision.gameObject.name);
-            Die(crashSound);
+            Die(crashSound, DEATH_BY_OBSTACLE);
+
+            // Αν έπεσε πάνω στο εμπόδιο, το σώμα δεν μένει στον αέρα: πέφτει μπροστά από αυτό ως το έδαφος.
+            foreach (Collider part in collision.gameObject.GetComponents<Collider>()) part.enabled = false;
+            playerRb.velocity = Vector3.down * 3f;    // χωρίς αναπήδηση από τη σύγκρουση
+            model.position += Vector3.back * BODY_DEPTH;
         }
     }
 
@@ -428,16 +449,21 @@ public class PlayerController : MonoBehaviour
         }
         else
         {
-            Die(enemyHitSound);
+            Die(enemyHitSound, DEATH_BY_ENEMY);
         }
     }
 
     /// <summary>Animation θανάτου (ερώτημα 8), ήχος (ερώτημα 9) και Game Over (ερώτημα 5).</summary>
-    void Die(AudioClip sound)
+    void Die(AudioClip sound, int deathType)
     {
         gameManager.GameOver();
 
+        playerAnim.SetInteger("DeathType_int", deathType);
         playerAnim.SetBool("Death_b", true);
+        // Το Play αλλάζει κατάσταση αμέσως, ενώ το Any State περιμένει να τελειώσει η μετάβαση ενός άλματος.
+        if (deathType == DEATH_BY_ENEMY) playerAnim.Play("DeathForward");
+        else playerAnim.Play("Death", 0, DEATH_START);
+        playerAnim.Play("None", 1);    // σταματά και το χτύπημα «Στο τρέξιμο», που έχει δικό του layer
         playerAudio.PlayOneShot(sound, 1f);
 
         if (dirtParticle != null) dirtParticle.Stop();
