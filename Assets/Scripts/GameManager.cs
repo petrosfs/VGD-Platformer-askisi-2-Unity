@@ -53,6 +53,7 @@ public class GameManager : MonoBehaviour
     int coins;
     bool gameOver;
     bool finished;
+    bool showsLoading;       // η επόμενη πίστα δεν έχει ανοίξει
     float messageHideTime;
 
     void Start()
@@ -69,6 +70,8 @@ public class GameManager : MonoBehaviour
         // unscaledTime: δουλεύει και όταν το παιχνίδι είναι παγωμένο (timeScale = 0).
         if (messageText.gameObject.activeSelf && Time.unscaledTime > messageHideTime)
             ShowMessagePanel(false);
+
+        if (showsLoading) ShowFinish();
 
         if (IsRunning || InputBlocked) return;
 
@@ -130,8 +133,25 @@ public class GameManager : MonoBehaviour
 
         if (effectsSource != null && finishSound != null) effectsSource.PlayOneShot(finishSound);
 
+        showsLoading = !isLastLevel && !NextIsOpen;
+        ShowFinish();
+    }
+
+    void ShowFinish()
+    {
         string next = NextIsOpen ? "Enter: επόμενη πίστα" : "Enter: ξανά από την αρχή";
+        if (showsLoading) next = "Επόμενη πίστα: Loading" + LoadingDots() + "\n" + next;
         ShowEnd("ΤΕΡΜΑΤΙΣΜΟΣ!\n<size=50%>Νομίσματα: " + coins + "\n" + next + "\nR: ξανά αυτή η πίστα</size>");
+    }
+
+    /// <summary>
+    /// Μία, δύο ή τρεις τελείες με τη σειρά. Οι υπόλοιπες είναι διαφανείς, ώστε το πλάτος της γραμμής να μένει
+    /// σταθερό και το κείμενο να μη μετακινείται.
+    /// </summary>
+    static string LoadingDots()
+    {
+        int visible = 1 + (int)(Time.unscaledTime / 0.4f) % 3;
+        return "...".Insert(visible, "<alpha=#00>") + "<alpha=#FF>";
     }
 
     void ShowEnd(string text)
@@ -162,6 +182,7 @@ public class GameManager : MonoBehaviour
     void LoadScene(string sceneName)
     {
         Time.timeScale = 1f;
+        Debug.Log("Φόρτωση πίστας: " + sceneName);
         SceneManager.LoadScene(sceneName);
     }
 }

@@ -7933,6 +7933,7 @@ MonoBehaviour:
   jumpSound: {fileID: 8300000, guid: 2b527d84a9769b04684d648db0161b01, type: 3}
   coinSound: {fileID: 8300000, guid: 9719eabcc6ef9ee4a8ce1395e0bd881f, type: 3}
   enemyHitSound: {fileID: 8300000, guid: 1d43d937bccb63843ac1a3472e701649, type: 3}
+  platformHitSound: {fileID: 8300000, guid: cfb34da210b016f4e81eb0c7ee7d5b1e, type: 3}
   crashSound: {fileID: 8300000, guid: 1bc45b8248bb2964e8e7116785c75f93, type: 3}
   dirtParticle: {fileID: 1839044217}
   explosionParticle: {fileID: 1088536908}
@@ -7941,7 +7942,7 @@ MonoBehaviour:
   stepHeight: 0.5
   climbSpeed: 10
   dropSpeed: 18
-  returnSpeed: 4
+  returnAcceleration: 45
 --- !u!82 &781011473
 AudioSource:
   m_ObjectHideFlags: 0

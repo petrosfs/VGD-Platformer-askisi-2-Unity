@@ -5,7 +5,8 @@ using UnityEngine;
 /// Τρέχει επί τόπου (animation Run) ενώ ο κόσμος κινείται προς αυτόν.
 /// - Άλμα με Space: στιγμιαία δύναμη AddForce(ForceMode.Impulse) και trigger "Jump_trig" στον Animator.
 /// - Έδαφος και πλατφόρμες έχουν tag "Ground". Πατάει πάνω τους μόνο όταν η επαφή είναι από πάνω.
-/// - Αν τον βρει η μπροστινή πλευρά πλατφόρμας στον αέρα, ανεβαίνει πάνω της ή πέφτει από κάτω της.
+/// - Αν τον βρει η μπροστινή πλευρά πλατφόρμας στον αέρα, ανεβαίνει πάνω της ή πέφτει από κάτω της. Όταν πέφτει,
+///   φαίνεται και ακούγεται ότι χτύπησε, αλλά δεν χάνει ζωή.
 /// - Εμπόδιο (tag "Obstacle"): θάνατος με animation μέσω Animator και ήχο σύγκρουσης.
 /// - Εχθρός (tag "Enemy"): χάνει μία ζωή και αναβοσβήνει όσο δεν μπορεί να χάσει άλλη· με την τρίτη επαφή
 ///   θάνατος και Game Over.
@@ -24,6 +25,7 @@ public class PlayerController : MonoBehaviour
     public AudioClip jumpSound;
     public AudioClip coinSound;
     public AudioClip enemyHitSound;
+    public AudioClip platformHitSound;
     public AudioClip crashSound;
 
     [Header("Εφέ")]
@@ -41,11 +43,15 @@ public class PlayerController : MonoBehaviour
     public float climbSpeed = 10f;
     [Tooltip("Ταχύτητα πτώσης όταν χτυπήσει πιο χαμηλά, ώστε να περάσει γρήγορα από κάτω.")]
     public float dropSpeed = 18f;
-    [Tooltip("Ταχύτητα επιστροφής στην αρχική θέση, αφού τον έσπρωξε πίσω η πλατφόρμα.")]
-    public float returnSpeed = 4f;
+    [Tooltip("Επιτάχυνση και φρενάρισμα στην επιστροφή στην αρχική θέση, αφού τον έσπρωξε πίσω η πλατφόρμα.")]
+    public float returnAcceleration = 45f;
 
     const float TOLERANCE = 0.05f;    // μικρότερη επικάλυψη από αυτήν δεν μετράει ως χτύπημα
     const float BLINK_TIME = 0.1f;    // πόσο κρατά κάθε λευκή λάμψη και πόσο το κενό ανάμεσα
+
+    const float LEAN_ANGLE = 22f;     // πόσες μοίρες γέρνει πίσω όταν χτυπά σε πλατφόρμα
+    const float LEAN_TIME = 0.35f;    // σε πόσα δευτερόλεπτα ισιώνει
+    const int DUST_COUNT = 14;
 
     const float STUMBLE_START = 0.1f; // το σκουντούφλημα αρχίζει εκεί που το σώμα γέρνει ήδη, για να φαίνεται αμέσως
     const string RUNS_WHEN_HIT_KEY = "RunsWhenHit";
@@ -57,6 +63,10 @@ public class PlayerController : MonoBehaviour
     float homeX;              // η σταθερή θέση του παίκτη στον άξονα X
     BoxCollider blocker;      // η πλατφόρμα που τον σπρώχνει αυτή τη στιγμή (αλλιώς null)
     bool climbing;            // true: ανεβαίνει στην πλατφόρμα, false: πέφτει από κάτω της
+    float homeSpeed;          // η ταχύτητα της επιστροφής στο homeX
+    Transform model;
+    Quaternion modelRotation;
+    float lean;               // πόσες μοίρες γέρνει τώρα
     Animator playerAnim;
     AudioSource playerAudio;
     GameManager gameManager;
@@ -92,6 +102,8 @@ public class PlayerController : MonoBehaviour
         homeX = transform.position.x;
         playerAudio = GetComponent<AudioSource>();
         playerAnim = GetComponentInChildren<Animator>();   // το Animator είναι στο μοντέλο (παιδί)
+        model = playerAnim.transform;
+        modelRotation = model.localRotation;
         gameManager = FindObjectOfType<GameManager>();
 
         // Ορίζουμε τη βαρύτητα με απόλυτη τιμή και όχι με Physics.gravity *= ...,
@@ -150,6 +162,7 @@ public class PlayerController : MonoBehaviour
     void LateUpdate()
     {
         if (blocker == null) CheckFront();
+        StraightenUp();
         if (blocker == null) return;
 
         // Όσο τον σπρώχνει, η κάψουλα ακουμπά ακριβώς στην μπροστινή πλευρά.
@@ -180,6 +193,41 @@ public class PlayerController : MonoBehaviour
         playerRb.interpolation = RigidbodyInterpolation.None;
         transform.position = new Vector3(x, playerRb.position.y, transform.position.z);
         playerRb.velocity = Vector3.zero;
+
+        if (!climbing) HitFront(x + body.radius);
+    }
+
+    /// <summary>
+    /// Χτύπημα στην μπροστινή πλευρά: σκόνη στο σημείο της επαφής, σιγανός ήχος και το σώμα γέρνει πίσω.
+    /// Καλείται μία φορά, στο καρέ της επαφής.
+    /// </summary>
+    void HitFront(float contactX)
+    {
+        lean = LEAN_ANGLE;
+        playerAudio.PlayOneShot(platformHitSound, 0.5f);
+
+        // Η σκόνη του τρεξίματος, αλλά στο σημείο της επαφής και πιο κοντά στην κάμερα, για να μην την κρύβει
+        // η πλατφόρμα που συνεχίζει προς τα αριστερά.
+        float middle = transform.position.y + body.height / 2f;
+        float contactY = Mathf.Clamp(middle, Bottom(blocker), Top(blocker));
+        Vector3 contact = new Vector3(contactX, contactY, -1f);
+        var dust = new ParticleSystem.EmitParams { startSize = 0.32f, startLifetime = 0.35f };
+        for (int i = 0; i < DUST_COUNT; i++)
+        {
+            Vector3 spread = Random.insideUnitCircle;
+            dust.position = contact + spread * 0.2f;
+            dust.velocity = spread * 4f + Vector3.up * 2f;
+            dirtParticle.Emit(dust, 1);
+        }
+    }
+
+    /// <summary>Μετά το χτύπημα το σώμα ισιώνει σιγά σιγά.</summary>
+    void StraightenUp()
+    {
+        if (lean <= 0f) return;
+        model.localRotation = Quaternion.Euler(0f, 0f, lean) * modelRotation;
+        lean = Mathf.Max(0f, lean - LEAN_ANGLE / LEAN_TIME * Time.deltaTime);
+        if (lean <= 0f) model.localRotation = modelRotation;
     }
 
     /// <summary>Ανεβαίνει ή κατεβαίνει μπροστά από την πλατφόρμα, μέχρι να βρεθεί πάνω ή κάτω από αυτήν.</summary>
@@ -203,13 +251,14 @@ public class PlayerController : MonoBehaviour
 
     /// <summary>
     /// Επιστροφή στην αρχική θέση, αφού τον έσπρωξε πίσω μια πλατφόρμα. Ο άξονας X ξεπαγώνει μόνο
-    /// για όσο διαρκεί.
+    /// για όσο διαρκεί. Επιταχύνει και μετά φρενάρει, ώστε να μη σταματά απότομα.
     /// </summary>
     void ReturnHome()
     {
         float distance = homeX - playerRb.position.x;
         if (distance <= 0f || !gameManager.IsRunning)
         {
+            homeSpeed = 0f;
             FreezeX(true);
             return;
         }
@@ -222,9 +271,13 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
+        // Το Sqrt είναι η μεγαλύτερη ταχύτητα από την οποία προλαβαίνει να φρενάρει ως το homeX.
+        homeSpeed += returnAcceleration * Time.fixedDeltaTime;
+        homeSpeed = Mathf.Min(homeSpeed, Mathf.Sqrt(2f * returnAcceleration * distance));
+
         FreezeX(false);
         Vector3 velocity = playerRb.velocity;
-        velocity.x = Mathf.Min(returnSpeed, distance / Time.fixedDeltaTime);
+        velocity.x = Mathf.Min(homeSpeed, distance / Time.fixedDeltaTime);
         playerRb.velocity = velocity;
     }
 

@@ -331,7 +331,7 @@ public static class Askisi2Builder
 
         AssetDatabase.SaveAssets();
         EditorSceneManager.OpenScene(buildScenes[0].path);
-        Debug.Log("Askisi2: δημιουργήθηκαν " + buildScenes.Count + " σκηνές: " + string.Join(", ", THEMES.Select(t => t.sceneName)) + ".");
+        Debug.Log("Askisi2: έτοιμες " + buildScenes.Count + " σκηνές: " + string.Join(", ", THEMES.Select(t => t.sceneName)) + ".");
     }
 
     static void OnTmpImported(string packageName)
@@ -949,7 +949,8 @@ public static class Askisi2Builder
         manager.pauseMenu.player = player.GetComponent<PlayerController>();
 
         string path = SCENES + theme.sceneName + ".unity";
-        EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), path);
+        // Η Level2 στήνεται με το χέρι στον Editor: ανανεώνονται τα prefabs και τα υλικά της, αλλά όχι η σκηνή.
+        if (theme.sceneName != "Level2") EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), path);
         return path;
     }
 
@@ -1155,6 +1156,7 @@ public static class Askisi2Builder
         pc.jumpSound = Load<AudioClip>(SFX + "Jump.wav");
         pc.coinSound = Load<AudioClip>(SFX + "Coin.wav");
         pc.enemyHitSound = Load<AudioClip>(SFX + "Hit.wav");
+        pc.platformHitSound = Load<AudioClip>(SFX + "Hit2.wav");
         pc.crashSound = Load<AudioClip>(SFX + "Explosion.wav");
         pc.dirtParticle = CreateDirtParticle(player.transform, theme.dust);
         pc.explosionParticle = CreateBurst("ExplosionParticle", player.transform, new Color(1f, 0.55f, 0.15f), 40, 0.6f, 5f, 0.5f);
