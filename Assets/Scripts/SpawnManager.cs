@@ -21,7 +21,7 @@ public class Difficulty
     // Πόσα στα 10 αντικείμενα είναι από κάθε είδος. Τα υπόλοιπα είναι πλατφόρμες.
     public int obstacleChance;
     public int enemyChance;             // εχθρός στο έδαφος
-    public int flyerChance;             // ιπτάμενος εχθρός, με νομίσματα από κάτω
+    public int flyerChance;             // ιπτάμενος εχθρός, μερικές φορές με νομίσματα κοντά του
     public int coinChance;              // σειρά νομισμάτων στο έδαφος
 }
 
@@ -90,6 +90,7 @@ public class SpawnManager : MonoBehaviour
     const int DEFAULT_DIFFICULTY = 1;    // Κανονικό
 
     const float COIN_SPACING = 1.1f;
+    const float FLYER_COINS_CHANCE = 0.5f;    // πόσο συχνά ο ιπτάμενος εχθρός έχει νομίσματα
     const int COIN_MARGIN = 5;    // πόσα νομίσματα μπροστά ή πίσω από τον ρυθμό της πίστας επιτρέπονται
 
     /// <summary>Μία μονάδα της Unity είναι ένα μέτρο, άρα km/h = μονάδες ανά δευτερόλεπτο * 3,6.</summary>
@@ -183,7 +184,7 @@ public class SpawnManager : MonoBehaviour
 
         switch (kind)
         {
-            case Kind.Coins: SpawnGroundCoins(Random.Range(3, 6)); break;
+            case Kind.Coins: SpawnGroundCoins(Random.Range(4, 9), SpawnX); break;
             case Kind.Obstacle: SpawnObstacle(); break;
             case Kind.Platform: SpawnPlatform(opening || Random.value < enemyOnPlatformChance); break;
             case Kind.Enemy: SpawnGroundEnemy(); break;
@@ -198,7 +199,7 @@ public class SpawnManager : MonoBehaviour
         CancelInvoke(nameof(SpawnNext));
 
         int left = coinTotal - coinsSpawned;
-        SpawnGroundCoins(left);
+        SpawnGroundCoins(left, SpawnX);
         if (left > 0) Invoke(nameof(SpawnFinish), Current.spawnInterval);
         else SpawnFinish();
     }
@@ -249,20 +250,23 @@ public class SpawnManager : MonoBehaviour
         Spawn(prefab, new Vector3(SpawnX, 0f, 0f));
     }
 
-    void SpawnGroundCoins(int count)
+    void SpawnGroundCoins(int count, float startX)
     {
-        float startX = SpawnX;
         for (int i = 0; i < count; i++)
             SpawnCoin(new Vector3(startX + i * COIN_SPACING, 0.7f, 0f));
     }
 
     /// <summary>
-    /// Ιπτάμενος εχθρός πάνω από το μεσαίο από πέντε νομίσματα: συμφέρει να μείνει κάτω ο παίκτης.
+    /// Ιπτάμενος εχθρός. Τις μισές φορές έχει στο έδαφος 2 έως 6 νομίσματα, που αρχίζουν έως δύο θέσεις πριν ή
+    /// μετά από αυτόν, ώστε να μην είναι πάντα από κάτω του.
     /// </summary>
     void SpawnFlyer()
     {
-        SpawnGroundCoins(5);
-        Spawn(flyerPrefab, new Vector3(SpawnX + 2 * COIN_SPACING, flyerHeight, 0f));
+        float flyerX = SpawnX + 2 * COIN_SPACING;
+        Spawn(flyerPrefab, new Vector3(flyerX, flyerHeight, 0f));
+
+        if (Random.value < FLYER_COINS_CHANCE)
+            SpawnGroundCoins(Random.Range(2, 7), flyerX + Random.Range(-2, 3) * COIN_SPACING);
     }
 
     void SpawnPlatform(bool hasEnemy)
