@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -27,7 +28,8 @@ public class Difficulty
 
 /// <summary>
 /// Δημιουργεί εμπόδια, πλατφόρμες, εχθρούς και νομίσματα στα δεξιά της οθόνης (ερωτήματα 3, 5, 6, 7).
-/// Κάθε πίστα αρχίζει με ένα από κάθε είδος (OPENING) και μετά η σειρά είναι τυχαία.
+/// Κάθε πίστα αρχίζει με ένα από κάθε είδος (OPENING) και μετά η σειρά είναι τυχαία, αλλά με σταθερές
+/// αναλογίες: τα είδη βγαίνουν από μια «σακούλα» που αδειάζει και ξαναγεμίζει (FromBag).
 /// Όπως στο Εργαστήριο 5-6: InvokeRepeating για τη δημιουργία, Instantiate των prefabs και
 /// ταχύτητα των αντικειμένων (MoveLeft) ανάλογα με τη δυσκολία.
 /// Ένα αντικείμενο τη φορά, ώστε να μην επικαλύπτονται (π.χ. εμπόδιο κάτω από πλατφόρμα).
@@ -91,6 +93,8 @@ public class SpawnManager : MonoBehaviour
 
     const float COIN_SPACING = 1.1f;
     const float FLYER_COINS_CHANCE = 0.5f;    // πόσο συχνά ο ιπτάμενος εχθρός έχει νομίσματα
+    const int MIN_ROW = 3, MAX_ROW = 6;       // νομίσματα σε μία σειρά στο έδαφος
+    const int MAX_WITHOUT_PLATFORM = 7;       // μετά από τόσα αντικείμενα η σακούλα δίνει σίγουρα πλατφόρμα
     const int COIN_MARGIN = 5;    // πόσα νομίσματα μπροστά ή πίσω από τον ρυθμό της πίστας επιτρέπονται
 
     /// <summary>Μία μονάδα της Unity είναι ένα μέτρο, άρα km/h = μονάδες ανά δευτερόλεπτο * 3,6.</summary>
@@ -113,6 +117,9 @@ public class SpawnManager : MonoBehaviour
     int setIndex;
     int difficultyIndex;
     int openingIndex;    // πόσα από το OPENING έχουν βγει
+    readonly List<Kind> bag = new List<Kind>();    // όσα είδη απομένουν ως το επόμενο γέμισμα
+    int withoutPlatform;     // πόσα αντικείμενα βγήκαν μετά την τελευταία πλατφόρμα
+    bool lastCoinsOnGround;  // πού βγήκαν τα τελευταία νομίσματα που ζήτησε ο ρυθμός
     int coinTotal;       // πόσα νομίσματα βγάζει συνολικά η πίστα
     int coinsSpawned;
     float gainedKmh;     // πόσο έχει ανέβει η ταχύτητα από τα εμπόδια ως τώρα
@@ -186,16 +193,21 @@ public class SpawnManager : MonoBehaviour
         }
 
         bool opening = openingIndex < OPENING.Length;
+        bool coinsLate = !opening && CoinsDue - coinsSpawned >= COIN_MARGIN;    // έχουν βγει λίγα ως τώρα
         Kind kind;
         if (opening) kind = OPENING[openingIndex++];
-        else if (CoinsDue - coinsSpawned >= COIN_MARGIN) kind = Kind.Coins;    // έχουν βγει λίγα ως τώρα
-        else kind = RandomKind();
+        else
+        {
+            kind = coinsLate ? NextCoinPlace() : FromBag();
+            bag.Remove(kind);    // αν δεν έχει άλλο τέτοιο η σακούλα, δεν αλλάζει τίποτα
+        }
+        withoutPlatform = kind == Kind.Platform ? 0 : withoutPlatform + 1;
 
         switch (kind)
         {
-            case Kind.Coins: SpawnGroundCoins(Random.Range(4, 9), SpawnX); break;
+            case Kind.Coins: SpawnGroundCoins(Random.Range(MIN_ROW, MAX_ROW + 1), SpawnX); break;
             case Kind.Obstacle: SpawnObstacle(); break;
-            case Kind.Platform: SpawnPlatform(opening || Random.value < enemyOnPlatformChance); break;
+            case Kind.Platform: SpawnPlatform(opening || !coinsLate && Random.value < enemyOnPlatformChance); break;
             case Kind.Enemy: SpawnGroundEnemy(); break;
             case Kind.Flyer: SpawnFlyer(); break;
         }
@@ -213,15 +225,35 @@ public class SpawnManager : MonoBehaviour
         else SpawnFinish();
     }
 
-    /// <summary>Τυχαίο είδος, με τις αναλογίες της δυσκολίας.</summary>
-    Kind RandomKind()
+    /// <summary>Εναλλάξ πάνω σε πλατφόρμα (χωρίς εχθρό) και στο έδαφος, ώστε να μην αρκεί το έδαφος.</summary>
+    Kind NextCoinPlace()
     {
-        int choice = Random.Range(0, 10);
-        if ((choice -= Current.obstacleChance) < 0) return Kind.Obstacle;
-        if ((choice -= Current.enemyChance) < 0) return Kind.Enemy;
-        if ((choice -= Current.flyerChance) < 0) return Kind.Flyer;
-        if ((choice -= Current.coinChance) < 0) return Kind.Coins;
-        return Kind.Platform;
+        lastCoinsOnGround = !lastCoinsOnGround;
+        return lastCoinsOnGround ? Kind.Coins : Kind.Platform;
+    }
+
+    /// <summary>
+    /// Ένα τυχαίο είδος από όσα έχει η σακούλα. Όταν αδειάσει, ξαναγεμίζει με 10 αντικείμενα στις αναλογίες της
+    /// δυσκολίας, οπότε κανένα είδος δεν λείπει από τύχη.
+    /// </summary>
+    Kind FromBag()
+    {
+        if (bag.Count == 0)
+        {
+            Difficulty d = Current;
+            AddToBag(Kind.Obstacle, d.obstacleChance);
+            AddToBag(Kind.Enemy, d.enemyChance);
+            AddToBag(Kind.Flyer, d.flyerChance);
+            AddToBag(Kind.Coins, d.coinChance);
+            AddToBag(Kind.Platform, 10 - bag.Count);
+        }
+
+        return withoutPlatform >= MAX_WITHOUT_PLATFORM ? Kind.Platform : bag[Random.Range(0, bag.Count)];
+    }
+
+    void AddToBag(Kind kind, int count)
+    {
+        for (int i = 0; i < count; i++) bag.Add(kind);
     }
 
     /// <summary>
@@ -243,6 +275,7 @@ public class SpawnManager : MonoBehaviour
         difficultyIndex = (difficultyIndex + 1) % difficulties.Length;
         PlayerPrefs.SetInt(DIFFICULTY_KEY, difficultyIndex);
         PlayerPrefs.Save();
+        bag.Clear();    // ξαναγεμίζει με τις νέες αναλογίες
         if (!finishSpawned) StartSpawning();
     }
 
